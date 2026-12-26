@@ -90,8 +90,6 @@ export default function HomePage() {
   const addWaterIntake = useYunjiStore((s) => s.addWaterIntake);
   const updateFitnessGoal = useYunjiStore((s) => s.updateFitnessGoal);
   const setFoodScannerOpen = useYunjiStore((s) => s.setFoodScannerOpen);
-  const themePreference = useYunjiStore((s) => s.themePreference);
-  const cycleThemePreference = useYunjiStore((s) => s.cycleThemePreference);
   const showToast = useYunjiStore((s) => s.showToast);
 
   const [timeCtx, setTimeCtx] = useState<TimeGreetingContext>(() =>
@@ -135,33 +133,20 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      {/* 1. 依真實時間動態切換問候、情境文案與晝夜色調 */}
-      <section className="space-y-2.5">
+      {/* 1. 依真實時間動態切換問候與情境文案 */}
+      <section className="space-y-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F6F8] border border-border-subtle px-2 py-0.5 text-[10px] font-bold text-[#111111]">
-                {timeCtx.period === "MORNING" ? (
-                  <Sun className="h-3 w-3 text-[#FF5500]" />
-                ) : timeCtx.period === "AFTERNOON" ? (
-                  <Sunset className="h-3 w-3 text-[#FF5500]" />
-                ) : (
-                  <Moon className="h-3 w-3 text-[#FF5500]" />
-                )}
-                {timeCtx.periodBadge}
-              </span>
-              <button
-                type="button"
-                onClick={cycleThemePreference}
-                className="text-[10px] font-semibold text-text-muted hover:text-[#111111] underline decoration-dotted underline-offset-2"
-              >
-                {themePreference === "auto"
-                  ? "隨時間晝夜自動切換"
-                  : themePreference === "dark"
-                    ? "夜間黑模式"
-                    : "日間白模式"}
-              </button>
-            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F6F8] border border-border-subtle px-2 py-0.5 text-[10px] font-bold text-[#111111]">
+              {timeCtx.period === "MORNING" ? (
+                <Sun className="h-3 w-3 text-[#FF5500]" />
+              ) : timeCtx.period === "AFTERNOON" ? (
+                <Sunset className="h-3 w-3 text-[#FF5500]" />
+              ) : (
+                <Moon className="h-3 w-3 text-[#FF5500]" />
+              )}
+              {timeCtx.periodBadge}
+            </span>
             <h1 className="text-2xl font-extrabold tracking-tight text-[#111111] mt-1">
               {timeCtx.greeting}，{user.name}
             </h1>

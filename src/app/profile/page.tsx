@@ -16,10 +16,14 @@ import {
   GraduationCap,
   LogOut,
   MapPin,
+  Moon,
   Rocket,
   Save,
+  Share2,
   ShieldCheck,
   Sparkles,
+  Sun,
+  SunMoon,
   UserRound,
   Video,
   Zap,
@@ -69,7 +73,30 @@ export default function ProfilePage() {
   const submitCoachApplication = useYunjiStore((s) => s.submitCoachApplication);
   const cancelSession = useYunjiStore((s) => s.cancelSession);
   const setWalletModalOpen = useYunjiStore((s) => s.setWalletModalOpen);
+  const themePreference = useYunjiStore((s) => s.themePreference);
+  const setThemePreference = useYunjiStore((s) => s.setThemePreference);
   const showToast = useYunjiStore((s) => s.showToast);
+
+  const handleShareApp = async () => {
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.origin : "";
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({
+          title: "雲集 YUNJI APP｜你的口袋健身房＋隨身智能教練",
+          text: "快來試用雲集 YUNJI！支援 AI 拍照算熱量、AI 課表菜單與認證教練預約。",
+          url: shareUrl,
+        });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast("已複製雲集 App 分享網址，可直接貼給朋友！", "lime");
+      }
+    } catch {
+      // User dismissed share sheet
+    }
+  };
 
   // Synced with global User / Coach App Role Mode
   const isCoachWorkbench = appRoleMode === "COACH";
@@ -219,6 +246,44 @@ export default function ProfilePage() {
               isCoachWorkbench ? "translate-x-6" : "translate-x-1"
             }`}
           />
+        </button>
+      </div>
+
+      {/* Compact Appearance (Auto/Light/Dark) + Share App Row */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl bg-bg-secondary border border-border-subtle px-3 py-2">
+        <div className="inline-flex items-center gap-1">
+          {[
+            { id: "auto" as const, label: "自動", icon: SunMoon },
+            { id: "light" as const, label: "日間白", icon: Sun },
+            { id: "dark" as const, label: "夜間黑", icon: Moon },
+          ].map((opt) => {
+            const Icon = opt.icon;
+            const active = themePreference === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setThemePreference(opt.id)}
+                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  active
+                    ? "bg-[#111111] text-white"
+                    : "text-text-secondary hover:text-[#111111]"
+                }`}
+              >
+                <Icon className={`h-3 w-3 ${active ? "text-[#FF5500]" : ""}`} />
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleShareApp()}
+          className="inline-flex items-center gap-1 rounded-xl bg-white border border-border-subtle px-2.5 py-1 text-[11px] font-bold text-[#111111] hover:border-[#FF5500] shrink-0"
+        >
+          <Share2 className="h-3 w-3 text-[#FF5500]" />
+          分享 App
         </button>
       </div>
 
