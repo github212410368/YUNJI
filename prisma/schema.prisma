@@ -1,0 +1,483 @@
+// ============================================================================
+// 雲集 YUNJI APP — Prisma ORM Schema (PostgreSQL / Supabase)
+// 對應 src/types/yunji.ts 六大核心領域模型
+// 使用方式：
+//   1. npm install prisma @prisma/client
+//   2. 設定 .env 之 DATABASE_URL 與 DIRECT_URL
+//   3. npx prisma generate && npx prisma migrate dev --name init_yunji
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum OmoMode {
+  ONLINE
+  OFFLINE
+  HYBRID
+}
+
+enum FitnessGoal {
+  FAT_LOSS       // 減脂
+  MUSCLE_GAIN    // 增肌
+  REHAB          // 復健
+  MAINTENANCE    // 健康維護
+  DANCE_SCULPT   // 塑形舞蹈
+}
+
+enum CourseCategory {
+  YOGA           // 瑜珈 Yoga
+  PILATES        // 普拉提斯 Pilates
+  DANCE          // 舞蹈 Dance
+  HIIT           // 有氧運動 HIIT
+  FT             // 功能性訓練 FT
+  FITNESS        // 健身 Fitness
+}
+
+enum CoachTier {
+  ELITE_COACH
+  PRO_BODY_MENTOR
+  REHAB_SPECIALIST
+}
+
+enum SubscriptionTier {
+  FREE
+  MONTHLY_PLUS
+  MONTHLY_PRO
+  BLACK_VIP
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIAL
+  EXPIRED
+  CANCELLED
+}
+
+enum CourseFormat {
+  ONE_ON_ONE
+  SMALL_GROUP
+  SELF_PACED_PACK
+}
+
+enum SessionVideoStatus {
+  UPCOMING
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderItemType {
+  TOKEN_TOPUP
+  SUBSCRIPTION
+  SINGLE_SESSION
+  COURSE_PACK
+}
+
+enum OrderStatus {
+  PAID
+  PENDING
+  REFUNDED
+  CANCELLED
+}
+
+enum TransactionCategory {
+  TOPUP
+  SUBSCRIPTION
+  SESSION_BOOKING
+  COURSE_PURCHASE
+  CHECKIN_REWARD
+  HABIT_REWARD
+  CHALLENGE_REWARD
+  REFUND
+}
+
+enum CommunityPostType {
+  MEAL_PHOTO
+  WORKOUT_LOG
+  COACH_TIP
+}
+
+enum CoachApplicationStatus {
+  NOT_STARTED
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  INTERVIEW_SCHEDULED
+  APPROVED
+  REJECTED
+}
+
+enum PayoutStatus {
+  PENDING_SETTLEMENT
+  SETTLED
+  PAID_OUT
+}
+
+// ============================================================================
+// 1. User（用戶、健康檔案與月訂閱）
+// ============================================================================
+
+model User {
+  id                      String             @id @default(uuid())
+  authUserId              String?            @unique // 對應 Supabase auth.users.id
+  name                    String
+  handle                  String             @unique
+  email                   String             @unique
+  avatarUrl               String?
+  avatarInitials          String             @default("YJ")
+  primaryGoal             FitnessGoal        @default(FAT_LOSS)
+  secondaryGoals          FitnessGoal[]
+  heightCm                Float              @default(170)
+  weightKg                Float              @default(68)
+  bodyFatPercent          Float              @default(20)
+  targetWeightKg          Float              @default(65)
+  targetBodyFatPercent    Float              @default(15)
+  tokenBalance            Int                @default(1200)
+  subscriptionTier        SubscriptionTier   @default(FREE)
+  subscriptionStatus      SubscriptionStatus @default(CANCELLED)
+  subscriptionRenewsAt    DateTime?
+  level                   Int                @default(1)
+  xp                      Int                @default(0)
+  streakDays              Int                @default(0)
+  dailyWaterGoalMl        Int                @default(2000)
+  weeklyWorkoutsGoal      Int                @default(5)
+  preferredGym            String?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  coachProfile            CoachProfile?
+  orders                  Order[]
+  transactions            WalletTransaction[]
+  sessionBookings         SessionBooking[]
+  habitLogs               HabitLog[]
+  posts                   CommunityPost[]
+  comments                PostComment[]
+  challengeParticipations ChallengeParticipant[]
+  coachApplications       CoachApplication[]
+
+  @@map("users")
+}
+
+// ============================================================================
+// 2. CoachProfile（三層級教練檔案 × 六大分類）
+// ============================================================================
+
+model CoachProfile {
+  id                     String           @id @default(uuid())
+  userId                 String?          @unique
+  user                   User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name                   String
+  englishName            String
+  tier                   CoachTier
+  title                  String
+  avatarUrl              String?
+  avatarInitials         String
+  categories             CourseCategory[]
+  credentials            String[]
+  specialties            String[]
+  highlightAchievement   String
+  promotionBadge         String?
+  rehabLicenseCode       String?
+  rating                 Float            @default(5.0)
+  reviewCount            Int              @default(0)
+  completedSessions      Int              @default(0)
+  hourlyTokens           Int
+  /// 平台服務費率（固定約束於 0.15 ~ 0.30）
+  platformCommissionRate Float            @default(0.20)
+  mode                   OmoMode          @default(HYBRID)
+  location               String
+  isOnlineNow            Boolean          @default(false)
+  isCertified            Boolean          @default(true)
+  bio                    String
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  courses                Course[]
+  sessions               Session[]
+  payoutLedgers          CoachPayoutLedger[]
+
+  @@index([tier, isOnlineNow])
+  @@map("coach_profiles")
+}
+
+// ============================================================================
+// 3. Course & Session（課程與即時視訊排程）
+// ============================================================================
+
+model Course {
+  id                     String         @id @default(uuid())
+  coachId                String
+  coach                  CoachProfile   @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  title                  String
+  subtitle               String
+  category               CourseCategory
+  format                 CourseFormat
+  mode                   OmoMode
+  level                  String
+  durationMin            Int
+  estimatedCalories      Int
+  lessonsCount           Int            @default(1)
+  tokenPrice             Int
+  twdOriginalPrice       Int
+  platformCommissionRate Float          @default(0.20)
+  rating                 Float          @default(5.0)
+  studentsCount          Int            @default(0)
+  isAiGuided             Boolean        @default(false)
+  isBundlePack           Boolean        @default(false)
+  isPublished            Boolean        @default(true)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  sessions               Session[]
+
+  @@index([category, isPublished])
+  @@map("courses")
+}
+
+model Session {
+  id                     String             @id @default(uuid())
+  courseId               String?
+  course                 Course?            @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  coachId                String
+  coach                  CoachProfile       @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  courseTitle            String
+  category               CourseCategory
+  format                 CourseFormat       @default(ONE_ON_ONE)
+  mode                   OmoMode            @default(ONLINE)
+  tokenPrice             Int
+  platformCommissionRate Float              @default(0.20)
+  scheduledStartAt       DateTime
+  scheduledEndAt         DateTime
+  maxParticipants        Int                @default(1)
+  enrolledCount          Int                @default(0)
+  videoStatus            SessionVideoStatus @default(UPCOMING)
+  meetingRoomCode        String             @unique
+  livekitRoomName        String?            @unique
+  locationLabel          String
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  bookings               SessionBooking[]
+
+  @@index([coachId, scheduledStartAt])
+  @@index([videoStatus])
+  @@map("sessions")
+}
+
+model SessionBooking {
+  id          String   @id @default(uuid())
+  sessionId   String
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId     String?
+  rating      Int?
+  reviewTags  String[]
+  reviewNote  String?
+  status      String   @default("CONFIRMED") // CONFIRMED | COMPLETED | CANCELLED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([sessionId, userId])
+  @@map("session_bookings")
+}
+
+// ============================================================================
+// 4. Order, WalletTransaction & CoachPayoutLedger（金流與 15%–30% 拆帳帳本）
+// ============================================================================
+
+model Order {
+  id                 String        @id @default(uuid())
+  userId             String
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemType           OrderItemType
+  itemId             String
+  itemTitle          String
+  coachId            String?
+  tokensPaid         Int           @default(0)
+  twdPaid            Int           @default(0)
+  platformFeeRate    Float?
+  platformFeeTokens  Int?
+  coachNetTokens     Int?
+  paymentProvider    String?       // ECPAY | STRIPE | INTERNAL_TOKEN
+  providerTxId       String?       @unique
+  idempotencyKey     String?       @unique
+  status             OrderStatus   @default(PENDING)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  transactions       WalletTransaction[]
+  payoutLedger       CoachPayoutLedger?
+
+  @@index([userId, createdAt])
+  @@map("orders")
+}
+
+model WalletTransaction {
+  id                String              @id @default(uuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId           String?
+  order             Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  title             String
+  amount            Int                 // 正數入帳、負數扣款
+  balanceAfter      Int
+  category          TransactionCategory
+  platformFeeRate   Float?
+  platformFeeTokens Int?
+  coachNetTokens    Int?
+  createdAt         DateTime            @default(now())
+
+  @@index([userId, createdAt])
+  @@map("wallet_transactions")
+}
+
+model CoachPayoutLedger {
+  id                String       @id @default(uuid())
+  coachId           String
+  coach             CoachProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  orderId           String       @unique
+  order             Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  grossTokens       Int
+  platformFeeRate   Float
+  platformFeeTokens Int
+  coachNetTokens    Int
+  status            PayoutStatus @default(PENDING_SETTLEMENT)
+  settledAt         DateTime?
+  createdAt         DateTime     @default(now())
+
+  @@index([coachId, status])
+  @@map("coach_payout_ledgers")
+}
+
+// ============================================================================
+// 5. HabitLog & CommunityPost（習慣追蹤與社群動態牆）
+// ============================================================================
+
+model HabitLog {
+  id                     String   @id @default(uuid())
+  userId                 String
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logDate                DateTime @db.Date
+  waterIntakeMl          Int      @default(0)
+  waterGoalMl            Int      @default(2000)
+  waterGoalRewardClaimed Boolean  @default(false)
+  workoutMinutes         Int      @default(0)
+  caloriesBurned         Int      @default(0)
+  sleepHours             Float    @default(0)
+  checkedIn              Boolean  @default(false)
+  mealsJson              Json     @default("[]")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@unique([userId, logDate])
+  @@map("habit_logs")
+}
+
+model CommunityPost {
+  id                String            @id @default(uuid())
+  authorId          String
+  author            User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  postType          CommunityPostType
+  category          CourseCategory
+  locationTag       String?
+  content           String
+  workoutSummary    String?
+  imageUrl          String?
+  mealSnapshotJson  Json?
+  tags              String[]
+  likesCount        Int               @default(0)
+  commentsCount     Int               @default(0)
+  isCoachVerified   Boolean           @default(false)
+  createdAt         DateTime          @default(now())
+
+  comments          PostComment[]
+
+  @@index([category, createdAt])
+  @@map("community_posts")
+}
+
+model PostComment {
+  id        String        @id @default(uuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime      @default(now())
+
+  @@index([postId, createdAt])
+  @@map("post_comments")
+}
+
+// ============================================================================
+// 6. Challenge & CoachApplication（挑戰賽排行榜與教練晉升申請）
+// ============================================================================
+
+model Challenge {
+  id             String         @id @default(uuid())
+  title          String
+  subtitle       String
+  description    String
+  category       CourseCategory
+  rewardTokens   Int
+  entryFeeTokens Int            @default(0)
+  targetValue    Int
+  unitLabel      String
+  startDate      DateTime
+  endDate        DateTime
+  createdAt      DateTime       @default(now())
+
+  participants   ChallengeParticipant[]
+
+  @@map("challenges")
+}
+
+model ChallengeParticipant {
+  id           String    @id @default(uuid())
+  challengeId  String
+  challenge    Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score        Int       @default(0)
+  streakDays   Int       @default(0)
+  joinedAt     DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([challengeId, userId])
+  @@index([challengeId, score(sort: Desc)])
+  @@map("challenge_participants")
+}
+
+model CoachApplication {
+  id                     String                 @id @default(uuid())
+  userId                 String
+  user                   User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetTier             CoachTier              @default(PRO_BODY_MENTOR)
+  selectedCategories     CourseCategory[]
+  specialtyMuscleGroups  String[]
+  transformationPhotoUrl String?
+  transformationStory    String
+  bodyFatChangeSummary   String
+  certificationSummary   String?
+  demoVideoUrl           String?
+  status                 CoachApplicationStatus @default(DRAFT)
+  reviewerNote           String?
+  submittedAt            DateTime?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  @@index([userId, status])
+  @@map("coach_applications")
+}

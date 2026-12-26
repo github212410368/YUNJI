@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Template A: Pure White Minimalist Athletic (Nike / Apple Fitness+ Style) */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f5f6f8;
+  --color-bg-elevated: #ffffff;
+  --color-bg-glass: rgba(255, 255, 255, 0.88);
+
+  /* Strict 2-Color Discipline: Charcoal Black Primary + Energetic Coral Orange Accent */
+  --color-brand-lime: #111111;
+  --color-brand-lime-dim: rgba(17, 17, 17, 0.06);
+  --color-brand-orange: #ff5500;
+  --color-brand-orange-dim: rgba(255, 85, 0, 0.1);
+  --color-brand-cyan: #52525b;
+
+  /* Crisp High-Contrast Typography on Light Surfaces */
+  --color-text-primary: #111111;
+  --color-text-secondary: #52525b;
+  --color-text-muted: #8e929b;
+  --color-text-inverse: #ffffff;
+
+  /* Clean Hairline Borders */
+  --color-border-subtle: #eceef2;
+  --color-border-strong: #d8dce3;
+  --color-border-glow: rgba(17, 17, 17, 0.25);
+
+  /* Subtle Semantic Status */
+  --color-status-success: #16a34a;
+  --color-status-warning: #d97706;
+  --color-status-danger: #dc2626;
+  --color-status-info: #2563eb;
+}
+
+@layer base {
+  html {
+    background-color: #eef0f4;
+    color: var(--color-text-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: #eef0f4;
+    color: var(--color-text-primary);
+    font-feature-settings: "tnum" on, "lnum" on;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Airy light studio backdrop for desktop mobile preview */
+.desktop-stage-bg {
+  background-color: #eef0f4;
+  background-image: radial-gradient(
+      circle at 18% 18%,
+      rgba(255, 85, 0, 0.05),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 82% 80%,
+      rgba(17, 17, 17, 0.04),
+      transparent 45%
+    );
+}
+
+/* AI Food Vision Laser Scan Sweep */
+@keyframes yunji-laser-scan {
+  0% {
+    top: 4%;
+    opacity: 0.9;
+  }
+  50% {
+    top: 88%;
+    opacity: 1;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.9;
+  }
+}
+
+.animate-laser-scan {
+  animation: yunji-laser-scan 1.9s ease-in-out infinite;
+}

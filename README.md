@@ -1,1 +1,102 @@
-# YUNJI
+# 雲集 YUNJI APP｜你的口袋健身房＋隨身智能教練
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-yunji--kappa.vercel.app-FF5500?style=for-the-badge)](https://yunji-kappa.vercel.app)
+[![Next.js](https://img.shields.io/badge/Next.js-15%20App%20Router-111111?style=for-the-badge)](https://nextjs.org)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20Auth%20%2B%20RLS-10B981?style=for-the-badge)](https://supabase.com)
+[![Gemini AI](https://img.shields.io/badge/Google%20Gemini-AI%20Food%20Vision-4285F4?style=for-the-badge)](https://ai.google.dev)
+
+> **雲集 YUNJI APP** 是一個以「OMO 線上線下整合 ＋ 社群打卡 ＋ 三層級教練生態圈 ＋ AI 拍照熱量辨識」為核心的 Mobile-First 雲端健身平台（繁體中文 zh-TW）。
+
+- **線上正式網址**：https://yunji-kappa.vercel.app
+- **GitHub 儲存庫**：https://github.com/github212410368/YUNJI
+- **視覺設計語言**：Template A｜純白極簡運動風（`#FFFFFF` 主底色、`#F5F6F8` 卡片灰、`#111111` 主文字、`#FF5500` 電光橘單一強調色；視訊教室採獨立劇院深色模式）
+
+---
+
+## 核心功能一覽
+
+| 模組 | 路由 | 功能亮點 |
+| --- | --- | --- |
+| **登入／註冊／登出** | `/login` | 類 Facebook 俐落登入頁、支援 **Supabase Auth 真人註冊與跨裝置登入**、一鍵示範帳號體驗、註冊選擇身分（學員／教練）與所在行政區 |
+| **探索首頁** | `/home` | 今日熱量儀表板（已攝取／目標／剩餘 kcal ＋ 蛋白質／碳水／脂肪進度條）、每日喝水與連續打卡、六大運動快選、依目標智能推薦教練、合作夥伴入口 |
+| **AI 拍照記熱量** | 全站浮動入口 & `/api/ai/analyze-food` | 相機拍照／相簿選圖、前端 Canvas 自動壓縮（1024px / JPEG 0.8）、雷射掃描動畫、**Google Gemini (`gemini-3.5-flash-lite`)** 繁體中文台灣飲食辨識（便當／健康餐盒／手搖飲／麵食）、支援勾選品項與 `0.5x–2x` 份量倍率即時重算 |
+| **找教練＋GPS 雷達** | `/coaches` | 隱私安全 GPS 行政區配對（半徑約 10 公里內，**僅顯示「同區域／鄰近區域」，絕不公開精準座標**）、**全部／熱門教練／明星教練／附近區域／真人進駐**五大精選篩選、三層級認證教練、即時在線篩選、餘額檢查＋預約扣款與 15%–30% 自動拆帳 |
+| **即時視訊互動教室** | `/session/[id]` | 劇院深色介面、主畫面教練視角＋學員子母畫面、麥克風／鏡頭控制、AI 動作矯正即時字幕、倒數計時與課後評分彈窗 |
+| **社群與挑戰賽** | `/community` | 每日喝水打卡、拍照卡路里／訓練心得動態牆、按讚留言、30 天減脂／居家核心挑戰賽排行榜、「挑戰成為達人體格教練」申請表單 |
+| **課程商城與錢包** | `/store` | 雲集代幣錢包與交易流水抽屜、4 檔階梯儲值（買越多送越多）、月訂閱方案（購課 85 折＋免費團課）、課程包購買 |
+| **個人中心與 AI 顧問** | `/profile`, `/ai-advisor` | 身體數據／熱量與蛋白質目標編輯、預約課表、安全登出、Phase 2 AI 智能健身顧問預覽 |
+| **教練模式工作台** | `/coach`, `/coach/courses`, `/coach/earnings` | 頂部一鍵切換 `用戶 | 我是教練`；查看客戶預約排程（確認／完成／取消）、**附近學員隱私安全雷達（一鍵發送試課邀請）**、**我的公開教練檔案編輯上架（真人進駐）**、課程管理與 15%–30% 平台拆帳收益報表 |
+
+---
+
+## 技術架構與資料儲存
+
+- **前端框架**：Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS + Lucide Icons + Zustand
+- **雲端資料庫與身分驗證**：**Supabase PostgreSQL + Supabase Auth + Row-Level Security (RLS)**（專案 `yunji-app`，東京節點 `ap-northeast-1`）
+  - `public.profiles`：用戶個人與健康檔案（RLS 限本人讀寫）
+  - `public.coach_directory`：真人註冊與公開教練名單（僅存行政區標籤，絕無精準定位；公開可讀、RLS 限本人編輯）
+  - `public.learner_directory`：附近學員隱私雷達（僅存暱稱、目標與行政區標籤；RLS 限本人更新）
+  - `public.session_bookings`：雲端預約帳本（RLS 限本人讀寫）
+  - `private.handle_new_auth_user()`：於非公開 `private` schema 建立的 `AFTER INSERT ON auth.users` 觸發器，新用戶註冊當下即自動寫入 `profiles` 與對應教練／學員名單
+- **AI 視覺辨識**：`@google/genai` + Structured Output (`responseSchema`)
+- **部署與分享**：Vercel Production + PWA (`public/manifest.json` & `public/icon.svg`)
+
+---
+
+## 本地開發與環境變數
+
+1. 安裝相依套件：
+   ```bash
+   npm install
+   ```
+2. 複製 `.env.example` 為 `.env.local` 並填入以下環境變數：
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_YOUR_KEY"
+   GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+   GEMINI_VISION_MODEL="gemini-3.5-flash-lite"
+   ```
+3. 啟動開發伺服器：
+   ```bash
+   npm run dev
+   ```
+   開啟 http://localhost:3000 即可預覽（桌面版自動以手機比例居中呈現）。
+
+---
+
+## 更新日誌（Changelog）
+
+> 每次版本更新與功能推進皆會同步記錄於此區塊。
+
+### v0.7.0 — 2026-12-26｜Supabase 雲端資料庫＋跨裝置真人註冊同步＋README 自動維護
+- **建立 Supabase 雲端專案 `yunji-app`**（東京節點 `ap-northeast-1`），完成 PostgreSQL 資料表建置與全表 Row-Level Security (RLS) 安全政策，通過 Supabase Security Advisors 零漏洞驗證。
+- **接通真實 Supabase Auth 與跨裝置同步**：
+  - 新增 [`src/lib/supabase.ts`](src/lib/supabase.ts) 瀏覽器／伺服器雙端客戶端與型別轉換層。
+  - 升級 [`src/app/api/directory/route.ts`](src/app/api/directory/route.ts) 直接讀寫 Supabase PostgreSQL (`public.coach_directory` & `public.learner_directory`)，實現 **A 手機註冊教練，B 手機立刻看得到**。
+  - 升級 [`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts) 與 [`src/app/login/page.tsx`](src/app/login/page.tsx) 串接真實 `signUp` / `signInWithPassword` / `signOut` 及雲端個人檔案載入。
+- **建立完整 `README.md` 與更新日誌**，並同步配置 Vercel 線上環境變數與推送至 GitHub。
+
+### v0.6.0 — 2026-12-26｜隱私安全 GPS 區域雷達、真人進駐名單與熱門／明星教練
+- 新增 [`src/lib/geo.ts`](src/lib/geo.ts) 台灣主要行政區與約 10 公里（單區＋相鄰區）隱私安全配對引擎，GPS 經緯度僅於前端即時換算行政區標籤（預設新北市淡水區），**絕不儲存或公開精準位置**。
+- 升級 `/coaches`（找教練）：加入頂部隱私 GPS 定位列、行政區切換器、以及 **全部 / 熱門教練 / 明星教練 / 附近區域 / 真人進駐** 五大精選頁籤。
+- 升級教練模式：`/coach` 新增 **附近學員雷達** 與一鍵 **發送試課邀請**；`/coach/courses` 新增 **我的公開教練檔案（真人進駐）** 即時編輯上架功能。
+
+### v0.5.0 — 2026-12-26｜登入註冊登出系統＋雙角色全域切換（用戶 ⇄ 我是教練）
+- 新增 [`src/app/login/page.tsx`](src/app/login/page.tsx) 登入／註冊頁面與 Auth Guard 守衛機制，支援既有帳號登入、新用戶註冊、一鍵體驗示範帳號，以及於 `/profile` 安全登出。
+- 實作頂部 **`用戶 | 我是教練`** 全域模式切換器與動態底部導覽列：
+  - 教練模式專屬頁面：`/coach`（客戶預約排程總覽與狀態管理）、`/coach/courses`（負責課程與新增課程）、`/coach/earnings`（收益與 15%–30% 平台拆帳統計）。
+
+### v0.4.0 — 2026-12-24｜Template A 純白極簡運動重設計、PWA 化與 Vercel 線上部署
+- 全面翻新全站視覺為 **Template A｜純白極簡運動風格**（高對比俐落白底＋單一電光橘 `#FF5500` 點綴；`/session/[id]` 維持獨立劇院深色主題）。
+- 加入 PWA Manifest、品牌圖示與頂部一鍵「分享」按鈕，並成功部署至 Vercel 正式站 https://yunji-kappa.vercel.app 。
+
+### v0.3.0 — 2026-12-11｜Gemini AI 拍照識別食物與自動熱量入帳
+- 建立 [`src/app/api/ai/analyze-food/route.ts`](src/app/api/ai/analyze-food/route.ts) 串接 `@google/genai` (`gemini-3.5-flash-lite`) Structured Output 辨識台灣常見飲食並計算三大營養素，含無金鑰 Demo 降級與有金鑰詳細錯誤回饋。
+- 新增前端 Canvas 圖片壓縮、雷射掃描動畫、品項勾選與 `0.5x–2x` 份量倍率重算，並於 `/home` 加入今日熱量環形圖與 P/C/F 進度條。
+
+### v0.2.0 — 2026-12-11｜完整六大資料模型、五大核心頁面、視訊教室與商業拆帳
+- 建立 `types/yunji.ts`、`data/mockSeed.ts`、`useYunjiStore.ts`、Prisma Schema 與 11 支後端 API Route 骨架。
+- 完成 `/home`、`/coaches`、`/session/[id]`、`/community`、`/store`、`/profile`、`/ai-advisor` 全閉環互動與 375px 行動端 E2E 驗收。
+
+### v0.1.0 — 2026-12-11｜專案初始化與 Design System
+- 初始化 Next.js App Router + TypeScript + Tailwind CSS + Lucide Icons 架構、建立色彩系統、共用 UI 元件庫與固定底部五大頁面導覽列。

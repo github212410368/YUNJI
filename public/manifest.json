@@ -1,0 +1,19 @@
+{
+  "name": "雲集 YUNJI APP",
+  "short_name": "雲集 YUNJI",
+  "description": "你的口袋健身房＋隨身智能教練：AI 拍照識食、三層級認證教練、社群挑戰與即時視訊教室。",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "orientation": "portrait",
+  "lang": "zh-TW",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
