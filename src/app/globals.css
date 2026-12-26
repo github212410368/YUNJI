@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* Template A: Pure White Minimalist Athletic (Nike / Apple Fitness+ Style) */
+  /* Template A (Daylight): Pure White Minimalist Athletic (Nike / Apple Fitness+ Style) */
   --color-bg-primary: #ffffff;
   --color-bg-secondary: #f5f6f8;
   --color-bg-elevated: #ffffff;
@@ -34,11 +34,41 @@
   --color-status-info: #2563eb;
 }
 
+/* Night Mode (18:00–05:59 Auto or Manual Dark): Sleek Carbon Dark Athletic */
+html.theme-dark {
+  --color-bg-primary: #0b0d12;
+  --color-bg-secondary: #151923;
+  --color-bg-elevated: #171c28;
+  --color-bg-glass: rgba(11, 13, 18, 0.88);
+
+  --color-brand-lime: #f8fafc;
+  --color-brand-lime-dim: rgba(248, 250, 252, 0.1);
+  --color-brand-orange: #ff5500;
+  --color-brand-orange-dim: rgba(255, 85, 0, 0.16);
+  --color-brand-cyan: #94a3b8;
+
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-text-inverse: #0b0d12;
+
+  --color-border-subtle: rgba(255, 255, 255, 0.09);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-border-glow: rgba(255, 85, 0, 0.35);
+
+  color-scheme: dark;
+}
+
 @layer base {
   html {
     background-color: #eef0f4;
     color: var(--color-text-primary);
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  html.theme-dark {
+    background-color: #06080d;
   }
 
   body {
@@ -47,6 +77,11 @@
     background-color: #eef0f4;
     color: var(--color-text-primary);
     font-feature-settings: "tnum" on, "lnum" on;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  html.theme-dark body {
+    background-color: #06080d;
   }
 }
 
@@ -71,6 +106,67 @@
       rgba(17, 17, 17, 0.04),
       transparent 45%
     );
+  transition: background-color 0.3s ease;
+}
+
+html.theme-dark .desktop-stage-bg {
+  background-color: #06080d;
+  background-image: radial-gradient(
+      circle at 18% 18%,
+      rgba(255, 85, 0, 0.11),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 82% 80%,
+      rgba(56, 189, 248, 0.07),
+      transparent 45%
+    );
+}
+
+/* Seamless Night Mode utility adaptation for Template A surfaces & ink */
+html.theme-dark .bg-white {
+  background-color: #11151e !important;
+}
+
+html.theme-dark .bg-white\/95 {
+  background-color: rgba(11, 13, 18, 0.94) !important;
+}
+
+html.theme-dark .bg-white\/90 {
+  background-color: rgba(17, 21, 30, 0.92) !important;
+}
+
+html.theme-dark .bg-\[\#F5F6F8\],
+html.theme-dark .bg-\[\#F9FAFB\] {
+  background-color: #181e2c !important;
+}
+
+html.theme-dark .bg-\[\#111111\] {
+  background-color: #1e2433 !important;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.theme-dark .text-\[\#111111\] {
+  color: #f8fafc !important;
+}
+
+html.theme-dark .text-\[\#52525B\] {
+  color: #cbd5e1 !important;
+}
+
+html.theme-dark .text-\[\#71717A\],
+html.theme-dark .text-\[\#9CA3AF\] {
+  color: #94a3b8 !important;
+}
+
+html.theme-dark .border-black\/10 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html.theme-dark input,
+html.theme-dark select,
+html.theme-dark textarea {
+  color-scheme: dark;
 }
 
 /* AI Food Vision Laser Scan Sweep */

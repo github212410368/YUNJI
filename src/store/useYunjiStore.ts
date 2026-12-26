@@ -22,6 +22,10 @@ import {
 import { isAdminEmail } from "@/lib/admin";
 import { getDistrictById, mapCoordsToNearestDistrict } from "@/lib/geo";
 import {
+  resolveActiveTheme,
+  type ThemePreference,
+} from "@/lib/timeGreeting";
+import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
   mapCoachProfileToRow,
@@ -60,6 +64,7 @@ const LS_SESSION_KEY = "yunji_current_session_email_v1";
 const LS_ROLE_KEY = "yunji_app_role_mode_v1";
 const LS_REAL_COACHES_KEY = "yunji_real_coaches_v1";
 const LS_REAL_LEARNERS_KEY = "yunji_real_learners_v1";
+const LS_THEME_PREF_KEY = "yunji_theme_preference_v1";
 
 function goalToDefaultCategories(goal: FitnessGoal): CourseCategory[] {
   if (goal === "減脂") return ["有氧運動 HIIT", "健身 Fitness"];
@@ -232,6 +237,7 @@ interface YunjiStoreState {
   // UI Overlay State
   isWalletModalOpen: boolean;
   isFoodScannerOpen: boolean;
+  themePreference: ThemePreference;
   toast: ToastMessage | null;
 
   // --- Auth & Role Mode Actions ---
@@ -282,6 +288,8 @@ interface YunjiStoreState {
   // --- UI Actions ---
   setWalletModalOpen: (open: boolean) => void;
   setFoodScannerOpen: (open: boolean) => void;
+  setThemePreference: (pref: ThemePreference) => void;
+  cycleThemePreference: () => void;
   showToast: (text: string, tone?: ToastMessage["tone"]) => void;
   clearToast: () => void;
 
@@ -379,6 +387,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
 
   isWalletModalOpen: false,
   isFoodScannerOpen: false,
+  themePreference: "auto",
   toast: null,
 
   // ==========================================================================
@@ -415,6 +424,16 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       const savedRole = window.localStorage.getItem(
         LS_ROLE_KEY
       ) as AppRoleMode | null;
+      const savedTheme = window.localStorage.getItem(
+        LS_THEME_PREF_KEY
+      ) as ThemePreference | null;
+      if (
+        savedTheme === "auto" ||
+        savedTheme === "light" ||
+        savedTheme === "dark"
+      ) {
+        set({ themePreference: savedTheme });
+      }
 
       // Load real user-registered coaches & learners from localStorage
       let mergedCoaches: CoachProfile[] = [...SEED_COACHES];
@@ -1387,6 +1406,28 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
   // ==========================================================================
   setWalletModalOpen: (open) => set({ isWalletModalOpen: open }),
   setFoodScannerOpen: (open) => set({ isFoodScannerOpen: open }),
+
+  setThemePreference: (pref) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LS_THEME_PREF_KEY, pref);
+    }
+    set({ themePreference: pref });
+    const resolved = resolveActiveTheme(pref);
+    const label =
+      pref === "auto"
+        ? `已切換為「隨時間自動切換」（目前${resolved === "dark" ? "夜間深色" : "日間純白"}）`
+        : pref === "dark"
+          ? "已切換為「夜間極致深色模式」"
+          : "已切換為「日間純白極簡模式」";
+    get().showToast(label, "info");
+  },
+
+  cycleThemePreference: () => {
+    const current = get().themePreference;
+    const next: ThemePreference =
+      current === "auto" ? "light" : current === "light" ? "dark" : "auto";
+    get().setThemePreference(next);
+  },
 
   showToast: (text, tone = "lime") => {
     const id = Date.now();

@@ -68,6 +68,15 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.11.0 — 2026-12-26｜晝夜隨時間自動切換色調、動態時段問候與 Gemini AI 客製菜單／訓練規劃師
+- **動態時段問候與晝夜自動色調切換（[`src/lib/timeGreeting.ts`](src/lib/timeGreeting.ts) & [`src/app/globals.css`](src/app/globals.css)）**：
+  - 依本地真實時間自動顯示 **早安 (`05:00–11:59`) / 下午好 (`12:00–17:59`) / 晚上好 (`18:00–22:59`) / 夜深了 (`23:00–04:59`)** 與專屬激勵文案（例如「準備好一早起來喚醒今天的精神了嗎？」）。
+  - 介面自動於白天（`06:00–17:59`）切換為**日間純白極簡模式**、晚間（`18:00–05:59`）切換為**夜間極致深色護眼模式**；頂部導覽列與首頁亦提供一鍵切換（自動／日間白／夜間黑）。
+- **真實 Gemini AI 飲食菜單與週訓練課表規劃師（[`src/app/api/ai/plan-coach/route.ts`](src/app/api/ai/plan-coach/route.ts) & [`src/app/ai-advisor/page.tsx`](src/app/ai-advisor/page.tsx)）**：
+  - 用戶可選擇目標（減脂／增肌／健身塑形／復健／健康維護）、微調身高體重體脂、每週天數、時長、場地器材、台灣飲食偏好並自由輸入客製需求。
+  - 由 `gemini-3.5-flash-lite` Structured Output 即時產出每日建議熱量與 P/C/F 營養素、**台灣實戰一日四餐配餐菜單**（含外食替代建議）及**每週專屬訓練課表**（動作、組數次數、休息秒數、發力提示），並支援 **一鍵套用為首頁每日熱量目標** 與分享到社群動態牆。
+  - 於探索首頁（`/home`）加入顯眼的 **AI 專屬飲食菜單＆訓練排課** 快捷入口與 3 個熱門預設情境晶片。
+
 ### v0.10.0 — 2026-12-26｜全站資安加固（HTTP 安全標頭、CSP、API 限流防刷爆與 Vercel WAF 防火牆）
 - **HTTP 安全標頭與 CSP（[`next.config.ts`](next.config.ts)）**：
   - 關閉 `X-Powered-By` 標頭，新增全站 `Strict-Transport-Security (HSTS)`、`X-Frame-Options: DENY`（防點擊劫持）、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy`（相機／麥克風／GPS 僅限本網域使用）以及 `Content-Security-Policy (CSP)` 白名單防護。

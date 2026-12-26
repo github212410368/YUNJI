@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   ArrowRight,
   BadgeCheck,
+  Bot,
   Building2,
   CalendarCheck2,
   Camera,
@@ -13,12 +14,15 @@ import {
   Dumbbell,
   Flame,
   HeartPulse,
+  Moon,
   Music2,
   Package,
   Plus,
   Radio,
   Sparkles,
   Star,
+  Sun,
+  Sunset,
   Video,
   Wind,
   Zap,
@@ -29,6 +33,10 @@ import {
 } from "@/store/useYunjiStore";
 import { FITNESS_GOALS } from "@/data/mockSeed";
 import { getRecommendedCoachesForGoal } from "@/lib/recommendations";
+import {
+  getTimeGreetingContext,
+  type TimeGreetingContext,
+} from "@/lib/timeGreeting";
 import {
   Badge,
   Button,
@@ -82,7 +90,20 @@ export default function HomePage() {
   const addWaterIntake = useYunjiStore((s) => s.addWaterIntake);
   const updateFitnessGoal = useYunjiStore((s) => s.updateFitnessGoal);
   const setFoodScannerOpen = useYunjiStore((s) => s.setFoodScannerOpen);
+  const themePreference = useYunjiStore((s) => s.themePreference);
+  const cycleThemePreference = useYunjiStore((s) => s.cycleThemePreference);
   const showToast = useYunjiStore((s) => s.showToast);
+
+  const [timeCtx, setTimeCtx] = useState<TimeGreetingContext>(() =>
+    getTimeGreetingContext(new Date())
+  );
+
+  useEffect(() => {
+    const syncClock = () => setTimeCtx(getTimeGreetingContext(new Date()));
+    syncClock();
+    const timer = window.setInterval(syncClock, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const nutrition = useMemo(
     () => selectTodayNutritionTotals({ todayHabit, user }),
@@ -114,26 +135,113 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      {/* 1. 極簡問候與每日簽到列 */}
-      <section className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-text-muted">
-            目標：{user.primaryGoal} • 連續打卡 {user.streakDays} 天
-          </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#111111] mt-0.5">
-            早安，{user.name}
-          </h1>
+      {/* 1. 依真實時間動態切換問候、情境文案與晝夜色調 */}
+      <section className="space-y-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F6F8] border border-border-subtle px-2 py-0.5 text-[10px] font-bold text-[#111111]">
+                {timeCtx.period === "MORNING" ? (
+                  <Sun className="h-3 w-3 text-[#FF5500]" />
+                ) : timeCtx.period === "AFTERNOON" ? (
+                  <Sunset className="h-3 w-3 text-[#FF5500]" />
+                ) : (
+                  <Moon className="h-3 w-3 text-[#FF5500]" />
+                )}
+                {timeCtx.periodBadge}
+              </span>
+              <button
+                type="button"
+                onClick={cycleThemePreference}
+                className="text-[10px] font-semibold text-text-muted hover:text-[#111111] underline decoration-dotted underline-offset-2"
+              >
+                {themePreference === "auto"
+                  ? "隨時間晝夜自動切換"
+                  : themePreference === "dark"
+                    ? "夜間黑模式"
+                    : "日間白模式"}
+              </button>
+            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#111111] mt-1">
+              {timeCtx.greeting}，{user.name}
+            </h1>
+          </div>
+          <Button
+            size="sm"
+            variant={todayHabit.checkedIn ? "secondary" : "primary"}
+            onClick={claimDailyCheckIn}
+            className="shrink-0 mt-1"
+          >
+            <CalendarCheck2 className="h-3.5 w-3.5" />
+            {todayHabit.checkedIn ? "今日已簽到" : "簽到 +50"}
+          </Button>
         </div>
-        <Button
-          size="sm"
-          variant={todayHabit.checkedIn ? "secondary" : "primary"}
-          onClick={claimDailyCheckIn}
-          className="shrink-0"
-        >
-          <CalendarCheck2 className="h-3.5 w-3.5" />
-          {todayHabit.checkedIn ? "今日已簽到" : "簽到 +50"}
-        </Button>
+
+        <p className="text-xs text-text-secondary leading-relaxed">
+          {timeCtx.motivationalCopy}
+        </p>
+        <p className="text-[11px] font-medium text-text-muted">
+          目標：{user.primaryGoal} • 連續打卡 {user.streakDays} 天
+        </p>
       </section>
+
+      {/* 1.5 ✨ AI 智能健身與飲食配餐教練快捷入口 */}
+      <Card
+        variant="highlight-orange"
+        padding="md"
+        className="space-y-3"
+      >
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#111111] text-[#FF5500]">
+              <Bot className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-extrabold text-[#111111]">
+                  AI 專屬飲食菜單＆訓練排課
+                </h2>
+                <Badge variant="orange">Gemini AI</Badge>
+              </div>
+              <p className="text-[11px] text-text-secondary mt-0.5">
+                輸入減脂／增肌目標與外食習慣，秒產台灣實戰菜單與週課表
+              </p>
+            </div>
+          </div>
+          <Link href="/ai-advisor" className="shrink-0">
+            <Button size="sm" variant="accent" className="h-8 px-3 text-[11px]">
+              開始規劃
+              <ArrowRight className="h-3 w-3" />
+            </Button>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {[
+            {
+              label: "減脂外食超商菜單",
+              href: "/ai-advisor?goal=%E6%B8%9B%E8%84%82&note=%E6%88%91%E6%98%AF%E4%B8%8A%E7%8F%AD%E6%97%8F%E5%A4%96%E9%A3%9F%E5%B1%85%E5%A4%9A%EF%BC%8C%E5%B8%B8%E5%90%83%E8%B6%85%E5%95%86%E8%B7%9F%E5%81%A5%E5%BA%B7%E9%A4%90%E7%9B%92%EF%BC%8C%E6%83%B3%E7%98%A6%E8%82%9A%E5%AD%90",
+            },
+            {
+              label: "增肌 4 天健身房課表",
+              href: "/ai-advisor?goal=%E5%A2%9E%E8%82%8C&note=%E6%83%B3%E5%A2%9E%E5%8A%A0%E8%83%B8%E8%83%8C%E8%82%8C%E8%82%89%E9%87%8F%EF%BC%8C%E6%AF%8F%E9%80%B1%E5%8E%BB%E5%81%A5%E8%BA%AB%E6%88%BF4%E5%A4%A9",
+            },
+            {
+              label: "居家徒手不跳躍燃脂",
+              href: "/ai-advisor?goal=%E6%B8%9B%E8%84%82&note=%E5%9C%A8%E5%AE%B6%E5%BE%92%E6%89%8B%E9%81%8B%E5%8B%95%EF%BC%8C%E8%86%9D%E8%93%8B%E4%B8%8D%E6%83%B3%E8%B7%B3%E8%BA%8D%EF%BC%8C%E6%AF%8F%E6%AC%A130%E5%88%86%E9%90%98",
+            },
+          ].map((preset) => (
+            <Link
+              key={preset.label}
+              href={preset.href}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white border border-border-subtle px-2.5 py-1 text-[10px] font-bold text-[#111111] hover:border-[#FF5500] transition-colors"
+            >
+              <Sparkles className="h-2.5 w-2.5 text-[#FF5500]" />
+              {preset.label}
+            </Link>
+          ))}
+        </div>
+      </Card>
 
       {/* 2. 今日熱量與喝水核心摘要卡（純白極簡卡片＋單一活力橘重點） */}
       <Card variant="default" padding="lg" className="space-y-4">
@@ -166,7 +274,7 @@ export default function HomePage() {
                 cy="48"
                 r={ringRadius}
                 fill="none"
-                stroke="#ECEEF2"
+                stroke="var(--color-border-subtle)"
                 strokeWidth="7"
               />
               <circle

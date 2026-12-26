@@ -3,7 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Coins, Plus, Share2, ShieldCheck, Zap } from "lucide-react";
+import {
+  Coins,
+  Moon,
+  Plus,
+  Share2,
+  ShieldCheck,
+  Sun,
+  SunMoon,
+  Zap,
+} from "lucide-react";
 import { isAdminEmail } from "@/lib/admin";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { formatTokens } from "@/lib/utils";
@@ -16,6 +25,8 @@ export function TopHeader() {
   const appRoleMode = useYunjiStore((s) => s.appRoleMode);
   const setAppRoleMode = useYunjiStore((s) => s.setAppRoleMode);
   const setWalletModalOpen = useYunjiStore((s) => s.setWalletModalOpen);
+  const themePreference = useYunjiStore((s) => s.themePreference);
+  const cycleThemePreference = useYunjiStore((s) => s.cycleThemePreference);
   const showToast = useYunjiStore((s) => s.showToast);
 
   const isSuperAdmin = Boolean(user.isAdmin) || isAdminEmail(user.email);
@@ -107,6 +118,28 @@ export function TopHeader() {
             <span>後台</span>
           </Link>
         )}
+
+        <button
+          type="button"
+          onClick={cycleThemePreference}
+          aria-label="切換日間白色／夜間黑色／自動隨時間色調"
+          title={
+            themePreference === "auto"
+              ? "色調：隨時間自動切換（點擊改日間白）"
+              : themePreference === "light"
+                ? "色調：日間純白（點擊改夜間黑）"
+                : "色調：夜間深色（點擊改自動）"
+          }
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F6F8] border border-border-subtle text-[#52525B] hover:text-[#111111] active:scale-95 transition-all"
+        >
+          {themePreference === "light" ? (
+            <Sun className="h-3.5 w-3.5 text-[#FF5500]" />
+          ) : themePreference === "dark" ? (
+            <Moon className="h-3.5 w-3.5 text-[#FF5500]" />
+          ) : (
+            <SunMoon className="h-3.5 w-3.5" />
+          )}
+        </button>
 
         <button
           type="button"

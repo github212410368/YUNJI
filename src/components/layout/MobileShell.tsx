@@ -15,6 +15,7 @@ import { BottomNav } from "./BottomNav";
 import { WalletDrawer } from "./WalletDrawer";
 import { HabitLogComposerModal } from "@/components/community/HabitLogComposerModal";
 import { useYunjiStore } from "@/store/useYunjiStore";
+import { resolveActiveTheme } from "@/lib/timeGreeting";
 import { Badge } from "@/components/ui";
 
 interface MobileShellProps {
@@ -33,6 +34,7 @@ export function MobileShell({ children }: MobileShellProps) {
   const toast = useYunjiStore((s) => s.toast);
   const isFoodScannerOpen = useYunjiStore((s) => s.isFoodScannerOpen);
   const setFoodScannerOpen = useYunjiStore((s) => s.setFoodScannerOpen);
+  const themePreference = useYunjiStore((s) => s.themePreference);
 
   const isLoginRoute = pathname === "/login";
   const isImmersiveSession = pathname?.startsWith("/session/");
@@ -41,6 +43,17 @@ export function MobileShell({ children }: MobileShellProps) {
   useEffect(() => {
     hydrateAuth();
   }, [hydrateAuth]);
+
+  // Apply Daytime Light / Nighttime Dark theme class automatically by local time
+  useEffect(() => {
+    const applyTheme = () => {
+      const resolved = resolveActiveTheme(themePreference, new Date());
+      document.documentElement.classList.toggle("theme-dark", resolved === "dark");
+    };
+    applyTheme();
+    const timer = window.setInterval(applyTheme, 60_000);
+    return () => window.clearInterval(timer);
+  }, [themePreference]);
 
   useEffect(() => {
     if (!authHydrated) return;
