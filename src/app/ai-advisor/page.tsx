@@ -60,8 +60,10 @@ function AiAdvisorContent() {
   const createCommunityPost = useYunjiStore((s) => s.createCommunityPost);
   const showToast = useYunjiStore((s) => s.showToast);
 
-  // User Form Inputs
-  const [goal, setGoal] = useState<string>(user.primaryGoal || "減脂");
+  // User Form Inputs (prioritize URL ?goal= and ?note= presets)
+  const [goal, setGoal] = useState<string>(
+    () => searchParams.get("goal") || user.primaryGoal || "減脂"
+  );
   const [heightCm, setHeightCm] = useState(String(user.bodyMetrics.heightCm));
   const [weightKg, setWeightKg] = useState(String(user.bodyMetrics.weightKg));
   const [bodyFat, setBodyFat] = useState(
@@ -71,7 +73,9 @@ function AiAdvisorContent() {
   const [sessionMinutes, setSessionMinutes] = useState(45);
   const [equipment, setEquipment] = useState(EQUIPMENT_OPTIONS[0]);
   const [dietPreference, setDietPreference] = useState(DIET_OPTIONS[0]);
-  const [customNotes, setCustomNotes] = useState("");
+  const [customNotes, setCustomNotes] = useState(
+    () => searchParams.get("note") || ""
+  );
 
   // Generation State
   const [isGenerating, setIsGenerating] = useState(false);

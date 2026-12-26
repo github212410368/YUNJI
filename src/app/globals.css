@@ -137,8 +137,22 @@ html.theme-dark .bg-white\/90 {
 }
 
 html.theme-dark .bg-\[\#F5F6F8\],
-html.theme-dark .bg-\[\#F9FAFB\] {
+html.theme-dark .bg-\[\#F9FAFB\],
+html.theme-dark .bg-\[\#F7F8FA\],
+html.theme-dark .bg-\[\#F3F4F6\] {
   background-color: #181e2c !important;
+}
+
+html.theme-dark .bg-\[\#FFF8F5\],
+html.theme-dark .bg-\[\#FFF7ED\] {
+  background-color: rgba(255, 85, 0, 0.12) !important;
+  border-color: rgba(255, 85, 0, 0.32) !important;
+}
+
+html.theme-dark .border-\[\#E4E4E7\],
+html.theme-dark .border-\[\#E5E7EB\],
+html.theme-dark .border-\[\#D4D4D8\] {
+  border-color: rgba(255, 255, 255, 0.14) !important;
 }
 
 html.theme-dark .bg-\[\#111111\] {
