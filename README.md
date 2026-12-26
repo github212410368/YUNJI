@@ -68,6 +68,18 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.9.0 — 2026-12-26｜老闆專屬營運管理後台（`/admin`）、真實轉教練雲端審核與認證教練權限把關
+- **Supabase Migration 002（RBAC 安全權限升級）**：
+  - 建立 `private.admin_emails`（設定最高管理員為 `yunji.gym@gmail.com`）與 `private.is_yunji_admin()` 權限函式。
+  - 建立 `public.coach_applications` 雲端審核佇列資料表，並為 `public.profiles` 新增 `is_admin`、`is_verified_coach`（含防自我提權保護觸發器），為 `public.coach_directory` 新增 `is_published` 上下架控制。
+  - 更新註冊觸發器 `private.handle_new_auth_user()`：一般用戶註冊選「我是教練」將自動建立 `PENDING` 審核單送入後台，避免未審核帳號直接上架。
+- **建立營運總控後台 [`src/app/admin/page.tsx`](src/app/admin/page.tsx) 與 [`src/app/api/admin/overview/route.ts`](src/app/api/admin/overview/route.ts)**（僅 `yunji.gym@gmail.com` 可見入口與存取，電腦版自動展開寬螢幕操作）：
+  - **審核中心**：查看全台轉教練申請，一鍵 **「✅ 核准並上架教練」**（自動解鎖該帳號老師工作台並上架公開名片）或 **「❌ 退回補件」**。
+  - **教練總管**：內建中文「手動新增合作教練」表單（含全台灣 22 縣市 / 368 區選擇器），並可一鍵切換 **🔥 熱門教練 / ⭐ 明星教練 / 👁️ 公開上架或暫停下架**。
+  - **老師後台總覽**：老闆視角一次檢視所有老師排程、平台 15%–30% 服務費與老師實得淨額。
+  - **會員資料**：即時讀取 Supabase `public.profiles` 註冊會員與認證狀態，附原始資料表快捷入口。
+- **認證教練權限把關**：未審核通過之一般學員切換至「我是教練」(`/coach`) 將顯示資格審核狀態與快速申請表單，核准後自動解鎖完整老師工作台。
+
 ### v0.8.0 — 2026-12-26｜全台灣 22 縣市 × 368 鄉鎮市區「兩段式聯動地區選擇器」
 - 新增 [`src/data/taiwanRegions.ts`](src/data/taiwanRegions.ts) 完整收錄 **全台灣 22 縣市（含離島澎湖／金門／連江）、368 個鄉鎮市區**與中心點座標。
 - 升級 [`src/lib/geo.ts`](src/lib/geo.ts) GPS 模糊區域對應引擎，支援全台 368 區自動配對約 10 公里內附近區域，持續維持「不公開精準座標」的隱私保護原則，並 100% 向下相容既有行政區 ID。

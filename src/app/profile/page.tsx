@@ -18,11 +18,13 @@ import {
   MapPin,
   Rocket,
   Save,
+  ShieldCheck,
   Sparkles,
   UserRound,
   Video,
   Zap,
 } from "lucide-react";
+import { isAdminEmail } from "@/lib/admin";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { FITNESS_GOALS } from "@/data/mockSeed";
 import {
@@ -142,8 +144,38 @@ export default function ProfilePage() {
     setIsEditingBody(false);
   };
 
+  const isSuperAdmin =
+    Boolean(user.isAdmin) ||
+    isAdminEmail(user.email) ||
+    isAdminEmail(currentAccount?.email);
+
   return (
     <div className="space-y-5">
+      {/* Super Admin Quick Console Entry Card (only visible to yunji.gym@gmail.com) */}
+      {isSuperAdmin && (
+        <Link href="/admin" className="block">
+          <Card
+            padding="md"
+            className="bg-[#111111] text-white border-[#111111] flex items-center justify-between gap-3 hover:opacity-95 transition-opacity"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF5500] text-white">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-white">
+                  進入營運管理後台（/admin）
+                </p>
+                <p className="text-[11px] text-white/70 truncate">
+                  審核轉教練申請・手動新增教練・看全部老師後台與會員資料
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 text-[#FF5500] shrink-0" />
+          </Card>
+        </Link>
+      )}
+
       {/* Dual-Role Perspective Switcher Bar */}
       <div className="flex items-center justify-between rounded-2xl bg-bg-secondary border border-border-strong px-3.5 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">

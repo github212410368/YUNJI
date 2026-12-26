@@ -3,12 +3,14 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Award,
   CalendarClock,
   Check,
   CheckCircle2,
   Clock,
   Coins,
   LocateFixed,
+  Lock,
   MapPin,
   MessageSquareText,
   Radar,
@@ -18,11 +20,17 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { isAdminEmail } from "@/lib/admin";
 import { useYunjiStore } from "@/store/useYunjiStore";
+import { COURSE_CATEGORIES } from "@/data/mockSeed";
 import { evaluateProximityArea } from "@/lib/geo";
 import { Badge, Button, Card, SectionHeader } from "@/components/ui";
 import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
-import type { ClientBookingStatus } from "@/types/yunji";
+import type {
+  ClientBookingStatus,
+  CoachTier,
+  CourseCategory,
+} from "@/types/yunji";
 
 type CoachViewTab = "SCHEDULE" | "NEARBY_LEARNERS";
 type ScheduleFilter = "ALL" | "TODAY" | "PENDING" | "CONFIRMED" | "COMPLETED";
@@ -39,6 +47,9 @@ const STATUS_META: Record<
 
 export default function CoachSchedulePage() {
   const user = useYunjiStore((s) => s.user);
+  const coachApplication = useYunjiStore((s) => s.coachApplication);
+  const submitCoachApplication = useYunjiStore((s) => s.submitCoachApplication);
+  const setAppRoleMode = useYunjiStore((s) => s.setAppRoleMode);
   const schedules = useYunjiStore((s) => s.coachClientSchedules);
   const nearbyLearners = useYunjiStore((s) => s.nearbyLearners);
   const isDetectingGps = useYunjiStore((s) => s.isDetectingGps);
@@ -56,6 +67,19 @@ export default function CoachSchedulePage() {
   const [viewTab, setViewTab] = useState<CoachViewTab>("SCHEDULE");
   const [filter, setFilter] = useState<ScheduleFilter>("ALL");
   const [onlyNearbyDistrict, setOnlyNearbyDistrict] = useState(true);
+
+  // Quick Coach Verification Application State (shown when user is NOT yet verified coach)
+  const [applyTier, setApplyTier] = useState<CoachTier>("ELITE_COACH");
+  const [applyCategory, setApplyCategory] =
+    useState<CourseCategory>("健身 Fitness");
+  const [applyCert, setApplyCert] = useState("");
+  const [applyStory, setApplyStory] = useState("");
+
+  const isVerifiedTeacher =
+    Boolean(user.isVerifiedCoach) ||
+    Boolean(user.isAdmin) ||
+    isAdminEmail(user.email) ||
+    coachApplication.status === "APPROVED";
 
   const stats = useMemo(() => {
     const todayCount = schedules.filter(
@@ -90,6 +114,175 @@ export default function CoachSchedulePage() {
       }))
       .filter((item) => !onlyNearbyDistrict || item.proximity.isNearby);
   }, [nearbyLearners, user.districtId, onlyNearbyDistrict]);
+
+  const handleQuickApplySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitCoachApplication({
+      targetTier: applyTier,
+      selectedCategories: [applyCategory],
+      specialtyMuscleGroups: [user.primaryGoal, "1對1 指導"],
+      certificationSummary:
+        applyCert.trim() || "專業健身教學經歷（待管理員審核）",
+      transformationStory:
+        applyStory.trim() ||
+        `你好，我是 ${user.name}，申請開通雲集 ${user.districtLabel} 教練工作台與公開名單。`,
+    });
+  };
+
+  // ==================== Verified Coach Gate ====================
+  if (!isVerifiedTeacher) {
+    const isUnderReview =
+      coachApplication.status === "UNDER_REVIEW" ||
+      coachApplication.status === "SUBMITTED" ||
+      coachApplication.status === "INTERVIEW_SCHEDULED";
+    const isRejected = coachApplication.status === "REJECTED";
+
+    return (
+      <div className="space-y-4">
+        <Card
+          padding="lg"
+          className="bg-[#111111] text-white border-[#111111] space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF5500] text-white">
+              <Lock className="h-4 w-4" />
+            </span>
+            <div>
+              <h1 className="text-base font-extrabold">
+                教練後台需審核開通
+              </h1>
+              <p className="text-[11px] text-white/70">
+                保障學員教學品質・由雲集營運後台專人審核認證
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs">
+            <span className="text-white/75">目前資格狀態</span>
+            <Badge
+              variant={
+                isUnderReview ? "orange" : isRejected ? "danger" : "default"
+              }
+            >
+              {isUnderReview
+                ? "審核中（等待管理員核准）"
+                : isRejected
+                  ? "需補件重送"
+                  : "尚未申請"}
+            </Badge>
+          </div>
+        </Card>
+
+        {isUnderReview ? (
+          <Card padding="lg" className="space-y-3 text-center">
+            <Award className="h-10 w-10 text-[#FF5500] mx-auto" />
+            <h2 className="text-base font-extrabold text-[#111111]">
+              已收到你的教練資格申請！
+            </h2>
+            <p className="text-xs text-text-secondary leading-relaxed">
+              {coachApplication.reviewerNote ||
+                "管理員審核通過後，將自動幫你解鎖「客戶排程」「附近學員雷達」並上架你的公開教練卡片。"}
+            </p>
+            <div className="rounded-xl bg-[#F5F6F8] p-3 text-left text-[11px] text-text-secondary space-y-1">
+              <p>
+                申請人：<strong className="text-[#111111]">{user.name}</strong>
+              </p>
+              <p>
+                服務區域：
+                <strong className="text-[#111111]">{user.districtLabel}</strong>
+              </p>
+              <p>送件日期：{coachApplication.submittedAt || "今天"}</p>
+            </div>
+            <Link href="/home" className="block">
+              <Button
+                variant="primary"
+                fullWidth
+                onClick={() => setAppRoleMode("USER")}
+              >
+                先返回用戶模式使用
+              </Button>
+            </Link>
+          </Card>
+        ) : (
+          <Card padding="lg" className="space-y-3">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#111111]">
+                {isRejected ? "補充資料並重新申請成為教練" : "快速申請成為雲集認證教練"}
+              </h2>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                {isRejected && coachApplication.reviewerNote
+                  ? `審核備註：${coachApplication.reviewerNote}`
+                  : "送出後將直接進入雲集管理後台審核，核准即開通老師工作台與 70%–85% 高分潤！"}
+              </p>
+            </div>
+
+            <form onSubmit={handleQuickApplySubmit} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={applyTier}
+                  onChange={(e) => setApplyTier(e.target.value as CoachTier)}
+                  aria-label="申請教練層級"
+                  className="h-9 rounded-xl bg-[#F5F6F8] border border-border-subtle px-2.5 text-xs font-semibold text-[#111111]"
+                >
+                  <option value="ELITE_COACH">專業教練 Elite</option>
+                  <option value="PRO_BODY_MENTOR">達人體格教練</option>
+                  <option value="REHAB_SPECIALIST">復健治療師</option>
+                </select>
+                <select
+                  value={applyCategory}
+                  onChange={(e) =>
+                    setApplyCategory(e.target.value as CourseCategory)
+                  }
+                  aria-label="主要教授分類"
+                  className="h-9 rounded-xl bg-[#F5F6F8] border border-border-subtle px-2.5 text-xs font-semibold text-[#111111]"
+                >
+                  {COURSE_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[11px] font-bold text-[#111111]">
+                  預計服務縣市與區域（全台灣 22 縣市）
+                </span>
+                <TaiwanRegionSelector
+                  idPrefix="coach-apply-region"
+                  size="sm"
+                  value={user.districtId}
+                  onChange={setUserDistrict}
+                />
+              </div>
+
+              <input
+                type="text"
+                required
+                value={applyCert}
+                onChange={(e) => setApplyCert(e.target.value)}
+                placeholder="證照或教學背景（例如：NASM-CPT、3 年重訓教學）"
+                className="w-full h-9 rounded-xl bg-[#F5F6F8] border border-border-subtle px-3 text-xs text-[#111111]"
+              />
+
+              <textarea
+                rows={3}
+                required
+                value={applyStory}
+                onChange={(e) => setApplyStory(e.target.value)}
+                placeholder="簡述你的教學專長、體態成果或帶課風格…"
+                className="w-full rounded-xl bg-[#F5F6F8] border border-border-subtle p-2.5 text-xs text-[#111111]"
+              />
+
+              <Button type="submit" variant="accent" fullWidth>
+                送出教練資格審核申請
+              </Button>
+            </form>
+          </Card>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

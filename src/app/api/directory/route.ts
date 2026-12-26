@@ -47,6 +47,7 @@ export async function GET() {
         supabase
           .from("coach_directory")
           .select("*")
+          .eq("is_published", true)
           .order("created_at", { ascending: false })
           .limit(100),
         supabase

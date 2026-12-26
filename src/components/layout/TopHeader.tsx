@@ -3,18 +3,22 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Coins, Plus, Share2, Zap } from "lucide-react";
+import { Coins, Plus, Share2, ShieldCheck, Zap } from "lucide-react";
+import { isAdminEmail } from "@/lib/admin";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { formatTokens } from "@/lib/utils";
 import type { AppRoleMode } from "@/types/yunji";
 
 export function TopHeader() {
   const router = useRouter();
+  const user = useYunjiStore((s) => s.user);
   const tokenBalance = useYunjiStore((s) => s.tokenBalance);
   const appRoleMode = useYunjiStore((s) => s.appRoleMode);
   const setAppRoleMode = useYunjiStore((s) => s.setAppRoleMode);
   const setWalletModalOpen = useYunjiStore((s) => s.setWalletModalOpen);
   const showToast = useYunjiStore((s) => s.showToast);
+
+  const isSuperAdmin = Boolean(user.isAdmin) || isAdminEmail(user.email);
 
   const handleSwitchMode = (nextMode: AppRoleMode) => {
     if (nextMode === appRoleMode) return;
@@ -90,8 +94,20 @@ export function TopHeader() {
         </button>
       </div>
 
-      {/* Right: Share + Token Balance Pill */}
+      {/* Right: Admin Shortcut (only yunji.gym@gmail.com) + Share + Token Balance Pill */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {isSuperAdmin && (
+          <Link
+            href="/admin"
+            aria-label="開啟雲集營運管理後台"
+            title="營運後台"
+            className="inline-flex items-center gap-1 h-8 rounded-full bg-[#111111] px-2.5 text-[11px] font-bold text-white hover:bg-[#27272A] active:scale-95 transition-all"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[#FF5500]" />
+            <span>後台</span>
+          </Link>
+        )}
+
         <button
           type="button"
           onClick={() => void handleShareApp()}

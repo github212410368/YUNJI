@@ -36,6 +36,7 @@ export function MobileShell({ children }: MobileShellProps) {
 
   const isLoginRoute = pathname === "/login";
   const isImmersiveSession = pathname?.startsWith("/session/");
+  const isAdminRoute = pathname?.startsWith("/admin");
 
   useEffect(() => {
     hydrateAuth();
@@ -51,7 +52,7 @@ export function MobileShell({ children }: MobileShellProps) {
     }
   }, [authHydrated, currentAccount, isLoginRoute, appRoleMode, router]);
 
-  const hideChrome = isLoginRoute || isImmersiveSession;
+  const hideChrome = isLoginRoute || isImmersiveSession || isAdminRoute;
   const showFoodFab =
     !hideChrome &&
     !isFoodScannerOpen &&
@@ -65,9 +66,16 @@ export function MobileShell({ children }: MobileShellProps) {
 
   return (
     <div className="desktop-stage-bg min-h-[100dvh] w-full flex items-center justify-center sm:py-5 sm:px-6">
-      <div className="w-full max-w-5xl flex items-center justify-center gap-12">
+      <div
+        className={
+          isAdminRoute
+            ? "w-full max-w-5xl flex items-start justify-center"
+            : "w-full max-w-5xl flex items-center justify-center gap-12"
+        }
+      >
         {/* Desktop-only Minimalist Preview Context */}
-        <aside className="hidden xl:flex flex-col max-w-xs space-y-5 text-left">
+        {!isAdminRoute && (
+          <aside className="hidden xl:flex flex-col max-w-xs space-y-5 text-left">
           <Badge variant="orange" size="md" dot className="w-fit">
             純白極簡運動版 • 雙模式 App
           </Badge>
@@ -103,9 +111,16 @@ export function MobileShell({ children }: MobileShellProps) {
             </div>
           </div>
         </aside>
+        )}
 
-        {/* Clean White Mobile Device Frame */}
-        <div className="relative flex flex-col w-full sm:w-[420px] h-[100dvh] sm:h-[min(860px,calc(100dvh-2.5rem))] bg-white sm:rounded-[36px] sm:border sm:border-black/10 sm:shadow-[0_24px_70px_rgba(15,23,42,0.12)] overflow-hidden">
+        {/* Clean White Mobile Device Frame (expands to full responsive console on /admin) */}
+        <div
+          className={
+            isAdminRoute
+              ? "relative flex flex-col w-full min-h-[100dvh] sm:min-h-[calc(100dvh-2.5rem)] bg-white sm:rounded-[28px] sm:border sm:border-black/10 sm:shadow-[0_24px_70px_rgba(15,23,42,0.10)] overflow-hidden"
+              : "relative flex flex-col w-full sm:w-[420px] h-[100dvh] sm:h-[min(860px,calc(100dvh-2.5rem))] bg-white sm:rounded-[36px] sm:border sm:border-black/10 sm:shadow-[0_24px_70px_rgba(15,23,42,0.12)] overflow-hidden"
+          }
+        >
           {!hideChrome && Boolean(currentAccount) && <TopHeader />}
 
           {/* Main Scrollable Viewport */}

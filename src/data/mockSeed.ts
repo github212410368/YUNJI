@@ -1232,6 +1232,8 @@ export const SEED_AUTH_ACCOUNTS: AuthAccount[] = [
     password: "123456",
     defaultRole: "USER",
     primaryGoal: "減脂",
+    isAdmin: false,
+    isVerifiedCoach: false,
     createdAt: "2026-11-15",
   },
   {
@@ -1242,6 +1244,8 @@ export const SEED_AUTH_ACCOUNTS: AuthAccount[] = [
     defaultRole: "COACH",
     primaryGoal: "增肌",
     coachTier: "ELITE_COACH",
+    isAdmin: false,
+    isVerifiedCoach: true,
     createdAt: "2026-10-01",
   },
 ];

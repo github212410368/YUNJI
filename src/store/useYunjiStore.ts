@@ -19,6 +19,7 @@ import {
   SEED_USER,
   SEED_WALLET_TRANSACTIONS,
 } from "@/data/mockSeed";
+import { isAdminEmail } from "@/lib/admin";
 import { getDistrictById, mapCoordsToNearestDistrict } from "@/lib/geo";
 import {
   getSupabaseBrowserClient,
@@ -476,6 +477,9 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
             primaryGoal: found.primaryGoal,
             districtId: resolvedDistrict.id,
             districtLabel: resolvedDistrict.label,
+            isAdmin: Boolean(found.isAdmin) || isAdminEmail(found.email),
+            isVerifiedCoach:
+              Boolean(found.isVerifiedCoach) || isAdminEmail(found.email),
           },
         }));
       } else {
@@ -515,6 +519,12 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
             profileRow.district_id || "ntpc_tamsui"
           );
 
+          const resolvedIsAdmin =
+            Boolean(profileRow.is_admin) ||
+            isAdminEmail(profileRow.email || authUser.email);
+          const resolvedIsVerifiedCoach =
+            Boolean(profileRow.is_verified_coach) || resolvedIsAdmin;
+
           const cloudAccount: AuthAccount = {
             id: authUser.id,
             name: profileRow.name || authUser.email?.split("@")[0] || "會員",
@@ -525,8 +535,19 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
             primaryGoal: (profileRow.primary_goal as FitnessGoal) || "減脂",
             districtId: resolvedDistrict.id,
             districtLabel: resolvedDistrict.label,
+            isAdmin: resolvedIsAdmin,
+            isVerifiedCoach: resolvedIsVerifiedCoach,
             createdAt: String(profileRow.created_at || "").slice(0, 10),
           };
+
+          // Also fetch latest cloud coach application status
+          const { data: appRow } = await sb
+            .from("coach_applications")
+            .select("*")
+            .eq("auth_user_id", authUser.id)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
 
           set((state) => ({
             authHydrated: true,
@@ -537,6 +558,26 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
               typeof profileRow.token_balance === "number"
                 ? profileRow.token_balance
                 : state.tokenBalance,
+            coachApplication: appRow
+              ? {
+                  ...state.coachApplication,
+                  id: appRow.id,
+                  applicantName: appRow.applicant_name || cloudAccount.name,
+                  status:
+                    appRow.status === "APPROVED"
+                      ? "APPROVED"
+                      : appRow.status === "REJECTED"
+                        ? "REJECTED"
+                        : "UNDER_REVIEW",
+                  reviewerNote:
+                    appRow.reviewer_note ||
+                    (appRow.status === "PENDING"
+                      ? "已送出至雲集管理後台，等待管理員（yunji.gym@gmail.com）審核開通。"
+                      : state.coachApplication.reviewerNote),
+                  submittedAt: String(appRow.created_at || "").slice(0, 10),
+                  updatedAt: String(appRow.updated_at || "").slice(0, 10),
+                }
+              : state.coachApplication,
             user: {
               ...state.user,
               id: authUser.id,
@@ -550,6 +591,8 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
               primaryGoal: cloudAccount.primaryGoal,
               districtId: resolvedDistrict.id,
               districtLabel: resolvedDistrict.label,
+              isAdmin: resolvedIsAdmin,
+              isVerifiedCoach: resolvedIsVerifiedCoach,
               tokenBalance:
                 typeof profileRow.token_balance === "number"
                   ? profileRow.token_balance
@@ -651,6 +694,8 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           primaryGoal: demoAccount.primaryGoal,
           districtId: dist.id,
           districtLabel: dist.label,
+          isAdmin: Boolean(demoAccount.isAdmin),
+          isVerifiedCoach: Boolean(demoAccount.isVerifiedCoach),
         },
       });
       void get().refreshCloudDirectory();
@@ -692,6 +737,11 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           profileRow?.district_id || meta.district_id || "ntpc_tamsui"
         );
 
+        const resolvedIsAdmin =
+          Boolean(profileRow?.is_admin) || isAdminEmail(normalizedEmail);
+        const resolvedIsVerifiedCoach =
+          Boolean(profileRow?.is_verified_coach) || resolvedIsAdmin;
+
         const cloudAccount: AuthAccount = {
           id: authUser.id,
           name: resolvedName,
@@ -701,8 +751,18 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           primaryGoal: resolvedGoal,
           districtId: resolvedDistrict.id,
           districtLabel: resolvedDistrict.label,
+          isAdmin: resolvedIsAdmin,
+          isVerifiedCoach: resolvedIsVerifiedCoach,
           createdAt: new Date().toISOString().slice(0, 10),
         };
+
+        const { data: appRow } = await sb
+          .from("coach_applications")
+          .select("*")
+          .eq("auth_user_id", authUser.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
         if (typeof window !== "undefined") {
           window.localStorage.setItem(LS_SESSION_KEY, normalizedEmail);
@@ -717,6 +777,23 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
             typeof profileRow?.token_balance === "number"
               ? profileRow.token_balance
               : state.tokenBalance,
+          coachApplication: appRow
+            ? {
+                ...state.coachApplication,
+                id: appRow.id,
+                applicantName: appRow.applicant_name || resolvedName,
+                status:
+                  appRow.status === "APPROVED"
+                    ? "APPROVED"
+                    : appRow.status === "REJECTED"
+                      ? "REJECTED"
+                      : "UNDER_REVIEW",
+                reviewerNote:
+                  appRow.reviewer_note || state.coachApplication.reviewerNote,
+                submittedAt: String(appRow.created_at || "").slice(0, 10),
+                updatedAt: String(appRow.updated_at || "").slice(0, 10),
+              }
+            : state.coachApplication,
           user: {
             ...state.user,
             id: authUser.id,
@@ -730,6 +807,8 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
             primaryGoal: resolvedGoal,
             districtId: resolvedDistrict.id,
             districtLabel: resolvedDistrict.label,
+            isAdmin: resolvedIsAdmin,
+            isVerifiedCoach: resolvedIsVerifiedCoach,
             tokenBalance:
               typeof profileRow?.token_balance === "number"
                 ? profileRow.token_balance
@@ -933,6 +1012,9 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
     }
 
+    const regIsAdmin = isAdminEmail(cleanEmail);
+    const regIsVerifiedCoach = regIsAdmin;
+
     const newAccount: AuthAccount = {
       id: resolvedUserId,
       name: cleanName,
@@ -943,6 +1025,8 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       districtId: resolvedDistrict.id,
       districtLabel: resolvedDistrict.label,
       coachTier: defaultRole === "COACH" ? "ELITE_COACH" : undefined,
+      isAdmin: regIsAdmin,
+      isVerifiedCoach: regIsVerifiedCoach,
       createdAt: new Date().toISOString().slice(0, 10),
     };
 
@@ -952,56 +1036,28 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       ),
       newAccount,
     ];
-    let nextCoaches = state.coaches;
+    const nextCoaches = state.coaches;
     let nextLearners = state.nearbyLearners;
+    let nextCoachApplication = state.coachApplication;
 
-    // 真實註冊成為教練 -> 立即上架至「找教練」公開名單！
-    if (defaultRole === "COACH") {
-      const realCoach: CoachProfile = {
-        id: `coach_real_${newAccount.id}`,
-        name: cleanName,
-        englishName: cleanEmail.split("@")[0],
-        tier: "ELITE_COACH",
-        tierLabel: "專業教練",
-        tierBadgeEn: "Elite Coach",
-        title: `雲集駐站認證教練・專精${primaryGoal}`,
-        avatarInitials: initials,
-        avatarGradient: "from-[#FF5500] to-[#FF7A33]",
-        categories: goalToDefaultCategories(primaryGoal),
-        credentials: ["真人註冊進駐", "雲集認證教練"],
-        specialties: [primaryGoal, "1對1 客製化指導", "線上即時視訊"],
-        highlightAchievement: `新進駐 ${resolvedDistrict.label} 實體教練，開放即時視訊與區域預約！`,
-        rating: 5.0,
-        reviewCount: 1,
-        completedSessions: 0,
-        hourlyTokens: 280,
-        platformCommissionRate: 0.2,
-        mode: "HYBRID",
-        location: `${resolvedDistrict.label} / 線上視訊`,
-        districtId: resolvedDistrict.id,
-        districtLabel: resolvedDistrict.label,
-        isHotCoach: true,
-        isRealRegistered: true,
-        isOnlineNow: true,
-        isCertified: true,
-        nextAvailableSlot: "今天 20:00",
-        bio: `你好，我是 ${cleanName}，目前服務於 ${resolvedDistrict.label} 與全線上視訊，專精${primaryGoal}訓練規劃，歡迎直接預約！`,
+    // 註冊選擇「我是教練」（非管理員）-> 送出待管理員審核申請，核准後才自動上架與解鎖教練後台
+    if (defaultRole === "COACH" && !regIsAdmin) {
+      const today = new Date().toISOString().slice(0, 10);
+      nextCoachApplication = {
+        ...state.coachApplication,
+        id: `app_${Date.now()}`,
+        userId: resolvedUserId,
+        applicantName: cleanName,
+        targetTier: "ELITE_COACH",
+        selectedCategories: goalToDefaultCategories(primaryGoal),
+        specialtyMuscleGroups: [primaryGoal],
+        status: "UNDER_REVIEW",
+        reviewerNote:
+          "你的教練資格申請已送交雲集管理後台，審核通過後將自動開通「老師工作台」並上架至找教練名單。",
+        submittedAt: today,
+        updatedAt: today,
       };
-      nextCoaches = [
-        realCoach,
-        ...state.coaches.filter((c) => c.id !== realCoach.id),
-      ];
-      if (typeof window !== "undefined") {
-        const realOnly = nextCoaches.filter((c) => c.isRealRegistered);
-        window.localStorage.setItem(
-          LS_REAL_COACHES_KEY,
-          JSON.stringify(realOnly)
-        );
-      }
-      if (!syncedToSupabase) {
-        void syncDirectoryToServer({ type: "COACH", coach: realCoach });
-      }
-    } else {
+    } else if (!regIsAdmin) {
       // 真實註冊成為學員 -> 同步出現在同區域教練的「附近學員雷達」（僅顯示行政區，保護隱私）
       const realLearner: NearbyLearnerProfile = {
         id: `learner_real_${newAccount.id}`,
@@ -1043,6 +1099,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       appRoleMode: defaultRole,
       coaches: nextCoaches,
       nearbyLearners: nextLearners,
+      coachApplication: nextCoachApplication,
       user: {
         ...state.user,
         id: newAccount.id,
@@ -1053,6 +1110,8 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         primaryGoal,
         districtId: resolvedDistrict.id,
         districtLabel: resolvedDistrict.label,
+        isAdmin: regIsAdmin,
+        isVerifiedCoach: regIsVerifiedCoach,
       },
     });
 
@@ -1061,14 +1120,16 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
 
     const cloudSuffix = syncedToSupabase
       ? needsEmailConfirm
-        ? "（已同步雲端資料庫，跨裝置登入請先點信箱驗證信）"
+        ? "（已寫入雲端資料庫，跨裝置登入請先點信箱驗證信）"
         : "（已即時寫入 Supabase 雲端資料庫）"
       : "";
 
     get().showToast(
-      defaultRole === "COACH"
-        ? `註冊成功！你的真實教練檔案已同步上架至「找教練」名單（${resolvedDistrict.label}）${cloudSuffix}`
-        : `註冊成功！歡迎加入雲集 YUNJI（所在區域：${resolvedDistrict.label}）${cloudSuffix}`,
+      regIsAdmin
+        ? `歡迎最高管理員！已自動開通「營運後台 /admin」與教練權限${cloudSuffix}`
+        : defaultRole === "COACH"
+          ? `註冊成功！你的教練申請已送交管理員審核（${resolvedDistrict.label}）${cloudSuffix}`
+          : `註冊成功！歡迎加入雲集 YUNJI（所在區域：${resolvedDistrict.label}）${cloudSuffix}`,
       "lime"
     );
     return { ok: true, roleMode: defaultRole };
@@ -2175,11 +2236,47 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           completed: true,
           detail: m.id === "ms_03" ? "已上傳體態成果照與專長肌群" : m.detail,
         })),
-        reviewerNote: "申請審核中！教研團隊將於 3 個工作日內通知線上試教與體態認證。",
+        reviewerNote: "申請已送出至雲集管理後台，審核通過後將自動開通教練工作台與公開名單。",
         submittedAt: today,
         updatedAt: today,
       },
     });
+
+    // Sync real application into Supabase public.coach_applications (visible in /admin!)
+    if (typeof window !== "undefined") {
+      const sb = getSupabaseBrowserClient();
+      void (async () => {
+        try {
+          const headers: Record<string, string> = {
+            "Content-Type": "application/json",
+          };
+          if (sb) {
+            const { data } = await sb.auth.getSession();
+            if (data.session?.access_token) {
+              headers.Authorization = `Bearer ${data.session.access_token}`;
+            }
+          }
+          await fetch("/api/coach-applications", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              applicantName: state.user.name,
+              applicantEmail: state.user.email,
+              districtId: state.user.districtId,
+              targetTier: input.targetTier,
+              selectedCategories: input.selectedCategories,
+              specialtyMuscleGroups: input.specialtyMuscleGroups,
+              transformationStory: input.transformationStory,
+              bodyFatChangeSummary: input.bodyFatChangeSummary,
+              certificationSummary: input.certificationSummary,
+              hourlyTokens: 280,
+            }),
+          });
+        } catch {
+          // Non-blocking cloud sync
+        }
+      })();
+    }
     get().showToast(
       "已提交「達人體格教練」申請，個人中心已更新為「審核中」狀態！",
       "lime"

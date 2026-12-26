@@ -88,6 +88,10 @@ export interface User {
   /** 用戶目前所在之模糊行政區 ID（隱私保護：僅存區域不存精準座標） */
   districtId: string;
   districtLabel: string;
+  /** 是否為平台最高管理員（yunji.gym@gmail.com） */
+  isAdmin?: boolean;
+  /** 是否已通過平台審核成為認證教練（開通教練後台權限） */
+  isVerifiedCoach?: boolean;
   weeklyWorkoutsCompleted: number;
   weeklyWorkoutsGoal: number;
   caloriesBurnedWeek: number;
@@ -140,6 +144,8 @@ export interface CoachProfile {
   isRealRegistered?: boolean;
   isOnlineNow: boolean;
   isCertified: boolean;
+  /** 管理員上下架控制（預設 true） */
+  isPublished?: boolean;
   nextAvailableSlot: string;
   bio: string;
 }
@@ -471,7 +477,60 @@ export interface AuthAccount {
   districtId?: string;
   districtLabel?: string;
   coachTier?: CoachTier;
+  isAdmin?: boolean;
+  isVerifiedCoach?: boolean;
   createdAt: string;
+}
+
+export interface CloudCoachApplication {
+  id: string;
+  auth_user_id: string | null;
+  applicant_name: string;
+  applicant_email: string;
+  target_tier: CoachTier;
+  district_id: string;
+  district_label: string;
+  selected_categories: CourseCategory[];
+  specialty_muscle_groups: string[];
+  certification_summary: string;
+  transformation_story: string;
+  body_fat_change_summary: string | null;
+  hourly_tokens: number;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  reviewer_note: string | null;
+  reviewed_at: string | null;
+  reviewed_by_email: string | null;
+  created_at: string;
+}
+
+export interface AdminMemberSummary {
+  id: string;
+  email: string;
+  name: string;
+  handle: string;
+  default_role: string;
+  primary_goal: string;
+  district_id: string;
+  district_label: string;
+  token_balance: number;
+  is_verified_coach: boolean;
+  is_admin: boolean;
+  created_at: string;
+}
+
+export interface AdminBookingSummary {
+  id: string;
+  auth_user_id: string;
+  coach_id: string;
+  coach_name: string;
+  course_title: string;
+  slot_label: string;
+  token_price: number;
+  platform_fee_rate: number;
+  platform_fee_tokens: number;
+  coach_net_tokens: number;
+  status: string;
+  created_at: string;
 }
 
 /** 教練端「附近學員雷達」資料模型（僅含行政區與目標，絕不暴露精準定位） */

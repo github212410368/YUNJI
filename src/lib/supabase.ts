@@ -97,6 +97,7 @@ export interface CoachDirectoryRow {
   is_real_registered: boolean;
   is_online_now: boolean;
   is_certified: boolean;
+  is_published?: boolean;
   next_available_slot: string;
   bio: string;
 }
@@ -152,6 +153,7 @@ export function mapCoachRowToProfile(row: CoachDirectoryRow): CoachProfile {
     isRealRegistered: Boolean(row.is_real_registered),
     isOnlineNow: Boolean(row.is_online_now),
     isCertified: Boolean(row.is_certified),
+    isPublished: row.is_published !== false,
     nextAvailableSlot: row.next_available_slot || "今天 20:00",
     bio: row.bio || "",
   };
@@ -159,7 +161,7 @@ export function mapCoachRowToProfile(row: CoachDirectoryRow): CoachProfile {
 
 export function mapCoachProfileToRow(
   coach: CoachProfile,
-  authUserId: string
+  authUserId: string | null
 ): CoachDirectoryRow {
   return {
     id: coach.id,
@@ -190,6 +192,7 @@ export function mapCoachProfileToRow(
     is_real_registered: true,
     is_online_now: coach.isOnlineNow,
     is_certified: coach.isCertified,
+    is_published: coach.isPublished !== false,
     next_available_slot: coach.nextAvailableSlot,
     bio: coach.bio,
   };
