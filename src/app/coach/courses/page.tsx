@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { COURSE_CATEGORIES, calculateRevenueSplit } from "@/data/mockSeed";
-import { TAIWAN_DISTRICTS } from "@/lib/geo";
 import { Badge, Button, Card, SectionHeader } from "@/components/ui";
+import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import { formatTokens } from "@/lib/utils";
 import type {
   CoachTier,
@@ -182,30 +182,29 @@ export default function CoachCoursesPage() {
               className="w-full h-9 rounded-xl bg-white border border-border-subtle px-3 text-xs text-[#111111]"
             />
 
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={coachTier}
-                onChange={(e) => setCoachTier(e.target.value as CoachTier)}
-                aria-label="選擇教練層級"
-                className="h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs text-[#111111]"
-              >
-                <option value="ELITE_COACH">專業教練 Elite</option>
-                <option value="PRO_BODY_MENTOR">達人體格教練</option>
-                <option value="REHAB_SPECIALIST">復健治療師</option>
-              </select>
+            <select
+              value={coachTier}
+              onChange={(e) => setCoachTier(e.target.value as CoachTier)}
+              aria-label="選擇教練層級"
+              className="w-full h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs text-[#111111]"
+            >
+              <option value="ELITE_COACH">專業教練 Elite</option>
+              <option value="PRO_BODY_MENTOR">達人體格教練</option>
+              <option value="REHAB_SPECIALIST">復健治療師</option>
+            </select>
 
-              <select
+            <div className="space-y-1">
+              <span className="text-[11px] font-bold text-[#111111]">
+                服務縣市與鄉鎮市區（全台 22 縣市）
+              </span>
+              <TaiwanRegionSelector
+                idPrefix="coach-profile-region"
+                size="sm"
                 value={coachDistrictId}
-                onChange={(e) => setCoachDistrictId(e.target.value)}
-                aria-label="服務行政區"
-                className="h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs text-[#111111]"
-              >
-                {TAIWAN_DISTRICTS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setCoachDistrictId}
+                cityAriaLabel="選擇服務縣市"
+                districtAriaLabel="選擇服務鄉鎮市區"
+              />
             </div>
 
             <div className="flex flex-wrap gap-1.5">

@@ -19,11 +19,9 @@ import {
   X,
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
-import {
-  TAIWAN_DISTRICTS,
-  evaluateProximityArea,
-} from "@/lib/geo";
+import { evaluateProximityArea } from "@/lib/geo";
 import { Badge, Button, Card, SectionHeader } from "@/components/ui";
+import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import type { ClientBookingStatus } from "@/types/yunji";
 
 type CoachViewTab = "SCHEDULE" | "NEARBY_LEARNERS";
@@ -363,23 +361,24 @@ export default function CoachSchedulePage() {
               </Button>
             </div>
 
+            <TaiwanRegionSelector
+              idPrefix="coach-radar-region"
+              size="sm"
+              value={user.districtId}
+              onChange={setUserDistrict}
+              cityAriaLabel="選擇雷達搜尋縣市"
+              districtAriaLabel="選擇雷達搜尋鄉鎮市區"
+            />
+
             <div className="flex items-center justify-between gap-2">
-              <select
-                value={user.districtId}
-                onChange={(e) => setUserDistrict(e.target.value)}
-                aria-label="選擇雷達搜尋行政區"
-                className="flex-1 h-8 rounded-xl bg-white border border-border-subtle px-2.5 text-[11px] font-semibold text-[#111111]"
-              >
-                {TAIWAN_DISTRICTS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    切換搜尋區域：{d.label}
-                  </option>
-                ))}
-              </select>
+              <span className="inline-flex items-center gap-1 text-[10px] text-text-muted">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#111111] shrink-0" />
+                僅配對附近約 10 公里區域，不公開精準定位
+              </span>
               <button
                 type="button"
                 onClick={() => setOnlyNearbyDistrict((prev) => !prev)}
-                className={`rounded-xl px-2.5 h-8 text-[11px] font-bold border shrink-0 ${
+                className={`rounded-xl px-2.5 h-7 text-[11px] font-bold border shrink-0 ${
                   onlyNearbyDistrict
                     ? "bg-[#111111] text-white border-[#111111]"
                     : "bg-white text-text-secondary border-border-subtle"
@@ -388,11 +387,6 @@ export default function CoachSchedulePage() {
                 {onlyNearbyDistrict ? "僅看附近區域" : "顯示全台學員"}
               </button>
             </div>
-
-            <p className="inline-flex items-center gap-1 text-[10px] text-text-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#111111] shrink-0" />
-              隱私保護：僅配對同行政區或約 10 公里內附近學員，絕不公開任何人的精準定位。
-            </p>
           </Card>
 
           <SectionHeader

@@ -1,8 +1,10 @@
+import { TAIWAN_CITY_GROUPS } from "@/data/taiwanRegions";
+
 /**
  * 隱私優先 GPS 區域定位工具（Privacy-First District Locator）
  *
- * 設計原則：
- * - 瀏覽器僅於本地計算最接近的行政區與模糊距離（約 1 個行政區／5–10 公里範圍）
+ * 涵蓋全台灣 22 縣市、368 鄉鎮市區：
+ * - 瀏覽器僅於本地計算最接近的行政區與模糊距離（約 1 個行政區／10 公里範圍）
  * - 絕不對外顯示用戶或教練的精準經緯度、街道或門牌地址
  */
 
@@ -15,22 +17,52 @@ export interface TaiwanDistrict {
   lng: number;
 }
 
-export const TAIWAN_DISTRICTS: TaiwanDistrict[] = [
-  { id: "ntpc_tamsui", city: "新北市", district: "淡水區", label: "新北市淡水區", lat: 25.1719, lng: 121.4434 },
-  { id: "tpe_beitou", city: "台北市", district: "北投區", label: "台北市北投區", lat: 25.1324, lng: 121.5015 },
-  { id: "tpe_shilin", city: "台北市", district: "士林區", label: "台北市士林區", lat: 25.0928, lng: 121.5246 },
-  { id: "tpe_xinyi", city: "台北市", district: "信義區", label: "台北市信義區", lat: 25.0330, lng: 121.5654 },
-  { id: "tpe_daan", city: "台北市", district: "大安區", label: "台北市大安區", lat: 25.0267, lng: 121.5436 },
-  { id: "tpe_zhongshan", city: "台北市", district: "中山區", label: "台北市中山區", lat: 25.0645, lng: 121.5335 },
-  { id: "ntpc_banqiao", city: "新北市", district: "板橋區", label: "新北市板橋區", lat: 25.0119, lng: 121.4648 },
-  { id: "tyn_zhongli", city: "桃園市", district: "中壢區", label: "桃園市中壢區", lat: 24.9537, lng: 121.2256 },
-  { id: "hsz_east", city: "新竹市", district: "東區", label: "新竹市東區", lat: 24.8039, lng: 120.9967 },
-  { id: "txg_xitun", city: "台中市", district: "西屯區", label: "台中市西屯區", lat: 24.1632, lng: 120.6406 },
-  { id: "tnn_east", city: "台南市", district: "東區", label: "台南市東區", lat: 22.9896, lng: 120.2269 },
-  { id: "khh_zuoying", city: "高雄市", district: "左營區", label: "高雄市左營區", lat: 22.6881, lng: 120.3075 },
-];
+export const TAIWAN_DISTRICTS: TaiwanDistrict[] = TAIWAN_CITY_GROUPS.flatMap(
+  (group) =>
+    group.districts.map((d) => ({
+      id: d.id || `${group.city}_${d.name}`,
+      city: group.city,
+      district: d.name,
+      label: `${group.city}${d.name}`,
+      lat: d.lat,
+      lng: d.lng,
+    }))
+);
 
-export const DEFAULT_DISTRICT = TAIWAN_DISTRICTS[0]; // 預設示範：新北市淡水區
+export const TAIWAN_CITIES: string[] = TAIWAN_CITY_GROUPS.map((g) => g.city);
+
+export const DEFAULT_DISTRICT: TaiwanDistrict =
+  TAIWAN_DISTRICTS.find((d) => d.id === "ntpc_tamsui") || TAIWAN_DISTRICTS[0];
+
+const DISTRICT_BY_ID = new Map<string, TaiwanDistrict>();
+const DISTRICT_BY_LABEL = new Map<string, TaiwanDistrict>();
+const DISTRICTS_BY_CITY = new Map<string, TaiwanDistrict[]>();
+
+for (const d of TAIWAN_DISTRICTS) {
+  DISTRICT_BY_ID.set(d.id, d);
+  DISTRICT_BY_LABEL.set(d.label, d);
+  const list = DISTRICTS_BY_CITY.get(d.city) || [];
+  list.push(d);
+  DISTRICTS_BY_CITY.set(d.city, list);
+}
+
+/** 取得指定縣市下的所有鄉鎮市區 */
+export function getDistrictsByCity(city: string): TaiwanDistrict[] {
+  return DISTRICTS_BY_CITY.get(city) || DISTRICTS_BY_CITY.get("新北市") || [];
+}
+
+/** 取得切換縣市時的預設行政區（優先使用該縣市代表性行政區） */
+export function getDefaultDistrictForCity(city: string): TaiwanDistrict {
+  const group = TAIWAN_CITY_GROUPS.find((g) => g.city === city);
+  const districts = getDistrictsByCity(city);
+  if (group) {
+    const matched = districts.find(
+      (d) => d.district === group.defaultDistrictName
+    );
+    if (matched) return matched;
+  }
+  return districts[0] || DEFAULT_DISTRICT;
+}
 
 /** Haversine 球面距離計算（公里），僅用於「是否同區／附近」的模糊判斷 */
 export function haversineKm(
@@ -52,12 +84,12 @@ export function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** 將精準經緯度模糊化映射至最近之台灣行政區（保護隱私不儲存精準座標） */
+/** 將精準經緯度模糊化映射至最近之台灣行政區（全台灣 368 區，保護隱私不儲存精準座標） */
 export function mapCoordsToNearestDistrict(
   lat: number,
   lng: number
 ): TaiwanDistrict {
-  let nearest = TAIWAN_DISTRICTS[0];
+  let nearest = DEFAULT_DISTRICT;
   let bestDist = Number.POSITIVE_INFINITY;
 
   for (const d of TAIWAN_DISTRICTS) {
@@ -70,8 +102,13 @@ export function mapCoordsToNearestDistrict(
   return nearest;
 }
 
-export function getDistrictById(id: string): TaiwanDistrict {
-  return TAIWAN_DISTRICTS.find((d) => d.id === id) || DEFAULT_DISTRICT;
+export function getDistrictById(idOrLabel: string): TaiwanDistrict {
+  if (!idOrLabel) return DEFAULT_DISTRICT;
+  return (
+    DISTRICT_BY_ID.get(idOrLabel) ||
+    DISTRICT_BY_LABEL.get(idOrLabel) ||
+    DEFAULT_DISTRICT
+  );
 }
 
 /**

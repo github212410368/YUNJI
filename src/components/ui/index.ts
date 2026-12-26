@@ -10,3 +10,4 @@ export {
 } from "./Card";
 export { ProgressBar } from "./ProgressBar";
 export { SectionHeader } from "./SectionHeader";
+export { TaiwanRegionSelector } from "./TaiwanRegionSelector";

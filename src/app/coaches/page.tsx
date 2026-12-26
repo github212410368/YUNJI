@@ -20,11 +20,9 @@ import {
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { COURSE_CATEGORIES } from "@/data/mockSeed";
-import {
-  TAIWAN_DISTRICTS,
-  evaluateProximityArea,
-} from "@/lib/geo";
+import { evaluateProximityArea } from "@/lib/geo";
 import { Badge, Button, Card, SectionHeader } from "@/components/ui";
+import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import { CoachDetailDrawer } from "@/components/coaches/CoachDetailDrawer";
 import type { CoachProfile, CoachTier, CourseCategory } from "@/types/yunji";
 
@@ -163,23 +161,22 @@ function CoachesContent() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <select
+        <div className="space-y-2">
+          <TaiwanRegionSelector
+            idPrefix="coaches-region"
+            size="sm"
             value={user.districtId}
-            onChange={(e) => setUserDistrict(e.target.value)}
-            aria-label="手動選擇所在行政區"
-            className="flex-1 h-8 rounded-xl bg-white border border-border-subtle px-2.5 text-[11px] font-semibold text-[#111111] focus:outline-none focus:border-[#111111]"
-          >
-            {TAIWAN_DISTRICTS.map((d) => (
-              <option key={d.id} value={d.id}>
-                切換區域：{d.label}
-              </option>
-            ))}
-          </select>
-          <span className="inline-flex items-center gap-1 text-[10px] text-text-muted shrink-0">
-            <ShieldCheck className="h-3 w-3 text-[#111111]" />
-            不公開精準定位
-          </span>
+            onChange={setUserDistrict}
+            cityAriaLabel="選擇探索縣市"
+            districtAriaLabel="選擇探索鄉鎮市區"
+          />
+          <div className="flex items-center justify-between text-[10px] text-text-muted">
+            <span>支援全台灣 22 縣市・368 鄉鎮市區配對</span>
+            <span className="inline-flex items-center gap-1 shrink-0">
+              <ShieldCheck className="h-3 w-3 text-[#111111]" />
+              不公開精準定位
+            </span>
+          </div>
         </div>
       </Card>
 

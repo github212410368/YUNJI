@@ -68,6 +68,15 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.8.0 — 2026-12-26｜全台灣 22 縣市 × 368 鄉鎮市區「兩段式聯動地區選擇器」
+- 新增 [`src/data/taiwanRegions.ts`](src/data/taiwanRegions.ts) 完整收錄 **全台灣 22 縣市（含離島澎湖／金門／連江）、368 個鄉鎮市區**與中心點座標。
+- 升級 [`src/lib/geo.ts`](src/lib/geo.ts) GPS 模糊區域對應引擎，支援全台 368 區自動配對約 10 公里內附近區域，持續維持「不公開精準座標」的隱私保護原則，並 100% 向下相容既有行政區 ID。
+- 新增共用 [`src/components/ui/TaiwanRegionSelector.tsx`](src/components/ui/TaiwanRegionSelector.tsx) 兩段式聯動下拉選單（先選 `??市／縣` → 自動聯動該縣市所有 `??區／鄉／鎮`），全面整合至：
+  - 註冊頁（`/login`）
+  - 找教練隱私 GPS 定位列（`/coaches`）
+  - 教練工作台附近學員雷達（`/coach`）
+  - 教練公開檔案編輯器（`/coach/courses`）
+
 ### v0.7.0 — 2026-12-26｜Supabase 雲端資料庫＋跨裝置真人註冊同步＋README 自動維護
 - **建立 Supabase 雲端專案 `yunji-app`**（東京節點 `ap-northeast-1`），完成 PostgreSQL 資料表建置與全表 Row-Level Security (RLS) 安全政策，通過 Supabase Security Advisors 零漏洞驗證。
 - **接通真實 Supabase Auth 與跨裝置同步**：

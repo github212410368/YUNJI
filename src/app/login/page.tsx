@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { FITNESS_GOALS } from "@/data/mockSeed";
-import { TAIWAN_DISTRICTS } from "@/lib/geo";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { Button, Card } from "@/components/ui";
+import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import type { AppRoleMode, FitnessGoal } from "@/types/yunji";
 
 export default function LoginPage() {
@@ -399,26 +399,22 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Privacy-Safe District Selector */}
+            {/* Privacy-Safe Full Taiwan City + District Selector */}
             <div className="space-y-1">
               <label
-                htmlFor="reg-district"
+                htmlFor="reg-region-city"
                 className="text-xs font-bold text-[#111111]"
               >
-                所在行政區（僅用於附近配對，絕不公開精準定位）
+                所在縣市與鄉鎮市區（僅用於附近配對，絕不公開精準定位）
               </label>
-              <select
-                id="reg-district"
+              <TaiwanRegionSelector
+                idPrefix="reg-region"
+                size="md"
                 value={regDistrictId}
-                onChange={(e) => setRegDistrictId(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F5F6F8] border border-border-subtle px-3 text-xs font-semibold text-[#111111] focus:outline-none focus:bg-white focus:border-[#111111]"
-              >
-                {TAIWAN_DISTRICTS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setRegDistrictId}
+                cityAriaLabel="選擇註冊縣市"
+                districtAriaLabel="選擇註冊鄉鎮市區"
+              />
             </div>
 
             {/* Fitness Goal / Specialty */}
