@@ -3,6 +3,11 @@ import { getDistrictById } from "@/lib/geo";
 import { getAuthContext } from "@/lib/server/auth";
 import { getServerMockDb } from "@/lib/server/mockDb";
 import {
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+} from "@/lib/server/security";
+import {
   createSupabaseServerClient,
   isSupabaseConfigured,
 } from "@/lib/supabase";
@@ -63,6 +68,28 @@ interface CoachApplicationPayload {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json(
+      { ok: false, error: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
+  const limit = checkRateLimit(`coach_app:${getClientIp(req)}`, {
+    maxRequests: 5,
+    windowMs: 60_000,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "RATE_LIMIT_EXCEEDED",
+        message: `申請過於頻繁，請於 ${limit.retryAfterSec} 秒後再試。`,
+      },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
+
   let body: CoachApplicationPayload;
   try {
     body = (await req.json()) as CoachApplicationPayload;

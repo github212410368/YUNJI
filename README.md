@@ -68,6 +68,15 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.10.0 — 2026-12-26｜全站資安加固（HTTP 安全標頭、CSP、API 限流防刷爆與 Vercel WAF 防火牆）
+- **HTTP 安全標頭與 CSP（[`next.config.ts`](next.config.ts)）**：
+  - 關閉 `X-Powered-By` 標頭，新增全站 `Strict-Transport-Security (HSTS)`、`X-Frame-Options: DENY`（防點擊劫持）、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy`（相機／麥克風／GPS 僅限本網域使用）以及 `Content-Security-Policy (CSP)` 白名單防護。
+- **API 層防護模組（[`src/lib/server/security.ts`](src/lib/server/security.ts)）**：
+  - 實作同源驗證（`isAllowedOrigin` 防跨站盜連）、IP 頻率限制（`checkRateLimit`）與圖片上傳格式白名單＋ 4MB 容量上限檢查（`validateImageUpload`）。
+  - 全面套用至 `/api/ai/analyze-food`（每分鐘 10 次／IP、4MB 上限防刷爆 Gemini 帳單）、`/api/directory`、`/api/coach-applications` 與 `/api/admin/overview`。
+- **Vercel WAF 防火牆規則（分階段安全上線）**：
+  - 已透過 `vercel firewall` 暫存兩條邊緣防護草案（`Monitor exploit probes` 監控漏洞掃描路徑、`Rate limit AI food scanner` 邊緣節點限流），先以 `log` 模式供確認流量後一鍵發布生效。
+
 ### v0.9.0 — 2026-12-26｜老闆專屬營運管理後台（`/admin`）、真實轉教練雲端審核與認證教練權限把關
 - **Supabase Migration 002（RBAC 安全權限升級）**：
   - 建立 `private.admin_emails`（設定最高管理員為 `yunji.gym@gmail.com`）與 `private.is_yunji_admin()` 權限函式。

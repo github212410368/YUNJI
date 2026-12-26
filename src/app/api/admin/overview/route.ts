@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminEmail, SUPER_ADMIN_EMAIL } from "@/lib/admin";
 import { getDistrictById } from "@/lib/geo";
 import {
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+} from "@/lib/server/security";
+import {
   createSupabaseServerClient,
   isSupabaseConfigured,
   mapCoachRowToProfile,
@@ -42,6 +47,28 @@ function buildInitials(name: string): string {
 }
 
 async function requireAdminClient(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return {
+      error: NextResponse.json(
+        { ok: false, error: "FORBIDDEN_ORIGIN" },
+        { status: 403 }
+      ),
+    };
+  }
+
+  const limit = checkRateLimit(`admin:${getClientIp(req)}`, {
+    maxRequests: 60,
+    windowMs: 60_000,
+  });
+  if (!limit.allowed) {
+    return {
+      error: NextResponse.json(
+        { ok: false, error: "RATE_LIMIT_EXCEEDED" },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      ),
+    };
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       error: NextResponse.json(

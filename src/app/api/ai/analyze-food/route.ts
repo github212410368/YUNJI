@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import {
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+  validateImageUpload,
+} from "@/lib/server/security";
 import type {
   FitnessGoal,
   FoodItemAnalysis,
@@ -247,6 +253,38 @@ interface RawGeminiMealOutput {
 }
 
 export async function POST(req: NextRequest) {
+  // 1) 防跨站盜連（Origin 驗證）
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "FORBIDDEN_ORIGIN",
+        message: "拒絕未授權的外部網站請求。",
+      },
+      { status: 403 }
+    );
+  }
+
+  // 2) 單一 IP 頻率限制（每分鐘最多 10 次 AI 拍照辨識，防刷爆 API 額度）
+  const clientIp = getClientIp(req);
+  const limit = checkRateLimit(`ai_food:${clientIp}`, {
+    maxRequests: 10,
+    windowMs: 60_000,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "RATE_LIMIT_EXCEEDED",
+        message: `AI 拍照辨識請求過於頻繁，請於 ${limit.retryAfterSec} 秒後再試。`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSec) },
+      }
+    );
+  }
+
   let body: AnalyzeFoodRequestBody;
   try {
     body = (await req.json()) as AnalyzeFoodRequestBody;
@@ -302,6 +340,21 @@ export async function POST(req: NextRequest) {
         message: "圖片 Base64 內容無效或為空，請重新選擇有效圖片。",
       },
       { status: 400 }
+    );
+  }
+
+  // 3) 圖片格式白名單與大小上限檢查（上限 4MB）
+  const imgCheck = validateImageUpload(cleanBase64, mimeType, 4 * 1024 * 1024);
+  if (!imgCheck.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        mode: "gemini" as const,
+        model: modelName,
+        error: "INVALID_IMAGE_UPLOAD",
+        message: imgCheck.message,
+      },
+      { status: imgCheck.status }
     );
   }
 

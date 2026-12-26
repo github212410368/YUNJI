@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+} from "@/lib/server/security";
+import {
   createSupabaseServerClient,
   isSupabaseConfigured,
   mapCoachProfileToRow,
@@ -89,6 +94,24 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json(
+      { ok: false, error: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
+  const limit = checkRateLimit(`directory:${getClientIp(req)}`, {
+    maxRequests: 20,
+    windowMs: 60_000,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "RATE_LIMIT_EXCEEDED" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
+
   let body: {
     type?: "COACH" | "LEARNER";
     coach?: CoachProfile;
