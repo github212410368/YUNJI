@@ -19,6 +19,10 @@ import {
   SEED_USER,
   SEED_WALLET_TRANSACTIONS,
 } from "@/data/mockSeed";
+import {
+  SEED_SCHEDULE_PLANNER,
+  SEED_XIAOHONGSHU_NOTES,
+} from "@/data/taiwanEvents";
 import { isAdminEmail } from "@/lib/admin";
 import { getDistrictById, mapCoordsToNearestDistrict } from "@/lib/geo";
 import {
@@ -33,7 +37,9 @@ import {
 import type {
   AppRoleMode,
   AuthAccount,
+  BodyMeasurements,
   BodyMetrics,
+  CarbCycleMode,
   Challenge,
   ClientBookingStatus,
   CoachApplication,
@@ -52,11 +58,14 @@ import type {
   NearbyLearnerProfile,
   OmoMode,
   Order,
+  PeriodPhase,
+  SchedulePlannerState,
   Session,
   SubscriptionPlan,
   TokenTopUpPack,
   User,
   WalletTransaction,
+  XiaohongshuNote,
 } from "@/types/yunji";
 
 const LS_ACCOUNTS_KEY = "yunji_auth_accounts_v1";
@@ -65,6 +74,8 @@ const LS_ROLE_KEY = "yunji_app_role_mode_v1";
 const LS_REAL_COACHES_KEY = "yunji_real_coaches_v1";
 const LS_REAL_LEARNERS_KEY = "yunji_real_learners_v1";
 const LS_THEME_PREF_KEY = "yunji_theme_preference_v1";
+const LS_SCHEDULE_KEY = "yunji_schedule_planner_v1";
+const LS_NOTES_KEY = "yunji_community_notes_v1";
 
 function goalToDefaultCategories(goal: FitnessGoal): CourseCategory[] {
   if (goal === "減脂") return ["有氧運動 HIIT", "健身 Fitness"];
@@ -224,10 +235,15 @@ interface YunjiStoreState {
   orders: Order[];
   transactions: WalletTransaction[];
 
-  // 5. Habit Logs & Community
+  // 5. Habit Logs, Schedule Planner & Xiaohongshu Community Notes
   todayHabit: HabitLog;
+  schedulePlanner: SchedulePlannerState;
   posts: CommunityPost[];
   likedPostIds: string[];
+  communityNotes: XiaohongshuNote[];
+  likedNoteIds: string[];
+  savedNoteIds: string[];
+  waitlistedSessionIds: string[];
 
   // 6. Challenges & Coach Promotion Application
   challenges: Challenge[];
@@ -348,6 +364,48 @@ interface YunjiStoreState {
     status: CoachApplicationStatus,
     reviewerNote?: string
   ) => void;
+
+  // --- Full Schedule Planner & Lightweight Health (HR / Steps) ---
+  setScheduleDayKey: (dayKey: string) => void;
+  setCarbCycleMode: (mode: CarbCycleMode) => void;
+  updateHealthSnapshot: (input: {
+    heartRateBpm?: number;
+    dailySteps?: number;
+  }) => void;
+  updateScheduleBody: (input: {
+    sleepHours?: number;
+    sleepQuality?: SchedulePlannerState["sleepQuality"];
+    weightKg?: number;
+    heightCm?: number;
+    bodyFatPercent?: number;
+    measurements?: Partial<BodyMeasurements>;
+  }) => void;
+  updatePeriodTracker: (input: {
+    periodEnabled?: boolean;
+    periodPhase?: PeriodPhase;
+    periodNote?: string;
+  }) => void;
+  addScheduleWorkout: (input: {
+    dayKey: string;
+    time: string;
+    title: string;
+    detail?: string;
+  }) => void;
+  toggleScheduleWorkout: (id: string) => void;
+  removeScheduleWorkout: (id: string) => void;
+
+  // --- Xiaohongshu-Style Community Notes & OMO Waitlist ---
+  createCommunityNote: (input: {
+    title: string;
+    body: string;
+    tags: string[];
+    imageUrl?: string;
+    coverBadge?: string;
+  }) => void;
+  toggleLikeNote: (noteId: string) => void;
+  toggleSaveNote: (noteId: string) => void;
+  addNoteComment: (noteId: string, content: string) => void;
+  joinSessionWaitlist: (sessionId: string, label?: string) => void;
 }
 
 export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
@@ -378,8 +436,13 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
   transactions: SEED_WALLET_TRANSACTIONS,
 
   todayHabit: SEED_TODAY_HABIT_LOG,
+  schedulePlanner: SEED_SCHEDULE_PLANNER,
   posts: SEED_COMMUNITY_POSTS,
   likedPostIds: ["post_03"],
+  communityNotes: SEED_XIAOHONGSHU_NOTES,
+  likedNoteIds: [],
+  savedNoteIds: [],
+  waitlistedSessionIds: [],
 
   challenges: SEED_CHALLENGES,
   joinedChallengeIds: ["chg_01"],
@@ -433,6 +496,34 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         savedTheme === "dark"
       ) {
         set({ themePreference: savedTheme });
+      }
+
+      try {
+        const rawSchedule = window.localStorage.getItem(LS_SCHEDULE_KEY);
+        if (rawSchedule) {
+          const parsedSchedule = JSON.parse(
+            rawSchedule
+          ) as Partial<SchedulePlannerState>;
+          set((s) => ({
+            schedulePlanner: {
+              ...s.schedulePlanner,
+              ...parsedSchedule,
+              measurements: {
+                ...s.schedulePlanner.measurements,
+                ...(parsedSchedule.measurements || {}),
+              },
+            },
+          }));
+        }
+        const rawNotes = window.localStorage.getItem(LS_NOTES_KEY);
+        if (rawNotes) {
+          const parsedNotes = JSON.parse(rawNotes) as XiaohongshuNote[];
+          if (Array.isArray(parsedNotes) && parsedNotes.length > 0) {
+            set({ communityNotes: parsedNotes });
+          }
+        }
+      } catch {
+        // Ignore malformed persisted schedule/notes
       }
 
       // Load real user-registered coaches & learners from localStorage
@@ -2335,6 +2426,268 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       },
     }));
     get().showToast(`教練申請審核狀態已更新為「${status}」`, "info");
+  },
+
+  // ==========================================================================
+  // 7. Full Schedule Planner & Lightweight Health (HR / Steps)
+  // ==========================================================================
+  setScheduleDayKey: (dayKey) => {
+    set((state) => {
+      const next = { ...state.schedulePlanner, selectedDayKey: dayKey };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return { schedulePlanner: next };
+    });
+  },
+
+  setCarbCycleMode: (mode) => {
+    const goalKcal =
+      mode === "高碳日" ? 2150 : mode === "低碳日" ? 1550 : 1850;
+    set((state) => {
+      const next = { ...state.schedulePlanner, carbCycle: mode };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return {
+        schedulePlanner: next,
+        user: {
+          ...state.user,
+          dailyCalorieGoal: goalKcal,
+        },
+      };
+    });
+    get().showToast(
+      `已切換為「${mode}」，今日建議熱量已聯動為 ${goalKcal} kcal`,
+      "lime"
+    );
+  },
+
+  updateHealthSnapshot: ({ heartRateBpm, dailySteps }) => {
+    set((state) => ({
+      todayHabit: {
+        ...state.todayHabit,
+        heartRateBpm: heartRateBpm ?? state.todayHabit.heartRateBpm,
+        dailySteps: dailySteps ?? state.todayHabit.dailySteps,
+      },
+    }));
+    get().showToast("已更新今日心率與步數紀錄", "lime");
+  },
+
+  updateScheduleBody: (input) => {
+    set((state) => {
+      const nextSchedule: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        sleepHours: input.sleepHours ?? state.schedulePlanner.sleepHours,
+        sleepQuality: input.sleepQuality ?? state.schedulePlanner.sleepQuality,
+        measurements: {
+          ...state.schedulePlanner.measurements,
+          ...(input.measurements || {}),
+        },
+      };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(
+          LS_SCHEDULE_KEY,
+          JSON.stringify(nextSchedule)
+        );
+      }
+      return {
+        schedulePlanner: nextSchedule,
+        todayHabit: {
+          ...state.todayHabit,
+          sleepHours: input.sleepHours ?? state.todayHabit.sleepHours,
+        },
+        user: {
+          ...state.user,
+          bodyMetrics: {
+            ...state.user.bodyMetrics,
+            heightCm: input.heightCm ?? state.user.bodyMetrics.heightCm,
+            weightKg: input.weightKg ?? state.user.bodyMetrics.weightKg,
+            bodyFatPercent:
+              input.bodyFatPercent ?? state.user.bodyMetrics.bodyFatPercent,
+            updatedAt: new Date().toISOString().slice(0, 10),
+          },
+        },
+      };
+    });
+    get().showToast("已儲存睡眠、體重與身高圍度紀錄", "lime");
+  },
+
+  updatePeriodTracker: (input) => {
+    set((state) => {
+      const next: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        periodEnabled:
+          input.periodEnabled ?? state.schedulePlanner.periodEnabled,
+        periodPhase: input.periodPhase ?? state.schedulePlanner.periodPhase,
+        periodNote: input.periodNote ?? state.schedulePlanner.periodNote,
+      };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return { schedulePlanner: next };
+    });
+    get().showToast("已更新生理週期紀錄", "info");
+  },
+
+  addScheduleWorkout: ({ dayKey, time, title, detail }) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    set((state) => {
+      const next: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        workouts: [
+          {
+            id: `sw_${Date.now()}`,
+            dayKey,
+            time: time || "今日",
+            title: trimmed,
+            detail: detail?.trim() || "自主訓練紀錄",
+            done: false,
+          },
+          ...state.schedulePlanner.workouts,
+        ],
+      };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return { schedulePlanner: next };
+    });
+    get().showToast("已新增訓練項目至日程表", "lime");
+  },
+
+  toggleScheduleWorkout: (id) => {
+    set((state) => {
+      const next: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        workouts: state.schedulePlanner.workouts.map((w) =>
+          w.id === id ? { ...w, done: !w.done } : w
+        ),
+      };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return { schedulePlanner: next };
+    });
+  },
+
+  removeScheduleWorkout: (id) => {
+    set((state) => {
+      const next: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        workouts: state.schedulePlanner.workouts.filter((w) => w.id !== id),
+      };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return { schedulePlanner: next };
+    });
+  },
+
+  // ==========================================================================
+  // 8. Xiaohongshu-Style Community Notes & OMO Waitlist
+  // ==========================================================================
+  createCommunityNote: ({ title, body, tags, imageUrl, coverBadge }) => {
+    const state = get();
+    const cleanTags = tags
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .map((t) => (t.startsWith("#") ? t : `#${t}`));
+    const newNote: XiaohongshuNote = {
+      id: `note_${Date.now()}`,
+      authorName: state.user.name,
+      avatarInitials: state.user.avatarInitials,
+      title: title.trim(),
+      body: body.trim(),
+      tags: cleanTags.length > 0 ? cleanTags : ["#雲集筆記"],
+      imageUrl,
+      coverGradient: "from-[#18181B] via-[#3F3F46] to-[#FF5500]",
+      coverBadge: coverBadge || "最新筆記",
+      aspectClass: imageUrl ? "h-48" : "h-40",
+      likes: 1,
+      commentsList: [],
+      createdAt: "剛剛",
+    };
+    const nextNotes = [newNote, ...state.communityNotes];
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(LS_NOTES_KEY, JSON.stringify(nextNotes));
+      } catch {
+        // Ignore storage quota errors for large base64 images
+      }
+    }
+    set({
+      communityNotes: nextNotes,
+      likedNoteIds: [...state.likedNoteIds, newNote.id],
+    });
+    get().showToast("筆記已成功發布到社群！", "lime");
+  },
+
+  toggleLikeNote: (noteId) => {
+    set((state) => {
+      const liked = state.likedNoteIds.includes(noteId);
+      const nextNotes = state.communityNotes.map((n) =>
+        n.id === noteId
+          ? { ...n, likes: Math.max(0, n.likes + (liked ? -1 : 1)) }
+          : n
+      );
+      return {
+        communityNotes: nextNotes,
+        likedNoteIds: liked
+          ? state.likedNoteIds.filter((id) => id !== noteId)
+          : [...state.likedNoteIds, noteId],
+      };
+    });
+  },
+
+  toggleSaveNote: (noteId) => {
+    const isSaved = get().savedNoteIds.includes(noteId);
+    set((state) => ({
+      savedNoteIds: isSaved
+        ? state.savedNoteIds.filter((id) => id !== noteId)
+        : [...state.savedNoteIds, noteId],
+    }));
+    get().showToast(isSaved ? "已取消收藏筆記" : "已收藏至我的筆記", "info");
+  },
+
+  addNoteComment: (noteId, content) => {
+    const trimmed = content.trim();
+    if (!trimmed) return;
+    const user = get().user;
+    set((state) => ({
+      communityNotes: state.communityNotes.map((n) =>
+        n.id === noteId
+          ? {
+              ...n,
+              commentsList: [
+                ...n.commentsList,
+                {
+                  id: `nc_${Date.now()}`,
+                  authorName: user.name,
+                  avatarInitials: user.avatarInitials,
+                  content: trimmed,
+                  timeAgo: "剛剛",
+                },
+              ],
+            }
+          : n
+      ),
+    }));
+    get().showToast("留言已送出", "lime");
+  },
+
+  joinSessionWaitlist: (sessionId, label) => {
+    if (get().waitlistedSessionIds.includes(sessionId)) {
+      get().showToast("你已在候補佇列中，釋出名額將第一時間通知", "info");
+      return;
+    }
+    set((state) => ({
+      waitlistedSessionIds: [...state.waitlistedSessionIds, sessionId],
+    }));
+    get().showToast(
+      `已加入「${label || "課程"}」額滿自動候補佇列`,
+      "orange"
+    );
   },
 }));
 

@@ -127,6 +127,13 @@ export default function StorePage() {
             <Badge variant="outline">尚未啟用月訂閱</Badge>
           )}
         </div>
+
+        <div className="pt-2.5 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
+          <span>FIFO 規則：即將到期贈點優先扣除</span>
+          <span className="font-semibold text-[#FF5500]">
+            續課享降抽成回饋（防私下跳單）
+          </span>
+        </div>
       </Card>
 
       {/* 2. 代幣儲值專區：4 個階梯儲值方案（買越多送越多） */}

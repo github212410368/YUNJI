@@ -365,7 +365,65 @@ export interface HabitLog {
   workoutMinutes: number;
   caloriesBurned: number;
   sleepHours: number;
+  heartRateBpm?: number;
+  dailySteps?: number;
   checkedIn: boolean;
+}
+
+export type CarbCycleMode = "高碳日" | "中碳日" | "低碳日";
+export type PeriodPhase = "經期中" | "濾泡期" | "排卵期" | "黃體期";
+
+export interface BodyMeasurements {
+  waistCm: number;
+  hipCm: number;
+  chestCm: number;
+  armCm: number;
+}
+
+export interface ScheduleWorkoutEntry {
+  id: string;
+  dayKey: string; // "週一".."週日"
+  time: string;
+  title: string;
+  detail: string;
+  done: boolean;
+}
+
+export interface SchedulePlannerState {
+  selectedDayKey: string;
+  carbCycle: CarbCycleMode;
+  sleepHours: number;
+  sleepQuality: "極佳" | "良好" | "普通" | "偏累";
+  measurements: BodyMeasurements;
+  periodEnabled: boolean;
+  periodPhase: PeriodPhase;
+  periodNote: string;
+  workouts: ScheduleWorkoutEntry[];
+}
+
+export interface TaiwanSportEvent {
+  id: string;
+  title: string;
+  type: string;
+  dateLocation: string;
+  url: string;
+  ctaLabel: string;
+}
+
+export interface XiaohongshuNote {
+  id: string;
+  authorName: string;
+  avatarInitials: string;
+  title: string;
+  body: string;
+  tags: string[];
+  imageUrl?: string;
+  coverGradient: string;
+  coverBadge: string;
+  aspectClass?: string;
+  likes: number;
+  commentsList: PostComment[];
+  createdAt: string;
 }
 
 export type CommunityPostType = "MEAL_PHOTO" | "WORKOUT_LOG" | "COACH_TIP";

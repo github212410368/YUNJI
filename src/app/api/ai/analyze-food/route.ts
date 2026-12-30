@@ -20,7 +20,7 @@ interface AnalyzeFoodRequestBody {
   mealTypeHint?: MealPeriod;
 }
 
-const DEFAULT_VISION_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_VISION_MODEL = "gemini-2.5-flash";
 
 const DEMO_NOTICE_TEXT =
   "目前為示範辨識模式，於 .env.local 填入 GEMINI_API_KEY 即可啟用真實 AI 拍照辨識";

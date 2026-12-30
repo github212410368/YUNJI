@@ -66,11 +66,15 @@ export function MobileShell({ children }: MobileShellProps) {
   }, [authHydrated, currentAccount, isLoginRoute, appRoleMode, router]);
 
   const hideChrome = isLoginRoute || isImmersiveSession || isAdminRoute;
+  // 首頁與社群頁已有專屬主按鈕，避免右下浮動按鈕造成視覺雜亂
   const showFoodFab =
     !hideChrome &&
     !isFoodScannerOpen &&
     Boolean(currentAccount) &&
-    appRoleMode === "USER";
+    appRoleMode === "USER" &&
+    pathname !== "/home" &&
+    pathname !== "/community" &&
+    pathname !== "/schedule";
 
   const isRedirecting =
     !authHydrated ||

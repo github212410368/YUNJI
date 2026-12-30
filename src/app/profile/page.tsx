@@ -8,12 +8,15 @@ import {
   Award,
   Bot,
   Briefcase,
+  CalendarDays,
   CheckCircle2,
   ChevronRight,
   Coins,
   Droplets,
   Edit3,
+  Footprints,
   GraduationCap,
+  HeartPulse,
   LogOut,
   MapPin,
   Moon,
@@ -61,6 +64,7 @@ export default function ProfilePage() {
   const user = useYunjiStore((s) => s.user);
   const tokenBalance = useYunjiStore((s) => s.tokenBalance);
   const todayHabit = useYunjiStore((s) => s.todayHabit);
+  const schedulePlanner = useYunjiStore((s) => s.schedulePlanner);
   const courses = useYunjiStore((s) => s.courses);
   const sessions = useYunjiStore((s) => s.sessions);
   const enrolledCourseIds = useYunjiStore((s) => s.enrolledCourseIds);
@@ -201,6 +205,67 @@ export default function ProfilePage() {
             <ChevronRight className="h-5 w-5 text-[#FF5500] shrink-0" />
           </Card>
         </Link>
+      )}
+
+      {/* Quick Schedule & Health Summary (Heart Rate / Steps / Carb Cycle / FIFO Points) */}
+      {!isCoachWorkbench && (
+        <div className="space-y-3">
+          <Link
+            href="/schedule"
+            className="rounded-2xl bg-[#F5F6F8] border border-border-subtle p-4 flex items-center justify-between gap-3 hover:border-[#111111]/30 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111111] text-[#FF5500]">
+                <CalendarDays className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#111111]">
+                  完整日程表與健康紀錄
+                </p>
+                <p className="text-xs text-text-muted truncate">
+                  {schedulePlanner.carbCycle} • 睡眠 {schedulePlanner.sleepHours}h • 腰圍 {schedulePlanner.measurements.waistCm}cm
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 text-text-muted shrink-0" />
+          </Link>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/schedule"
+              className="rounded-2xl bg-[#F5F6F8] border border-border-subtle p-3.5 space-y-1"
+            >
+              <p className="text-[11px] font-semibold text-text-muted inline-flex items-center gap-1">
+                <HeartPulse className="h-3.5 w-3.5 text-[#FF5500]" />
+                心率與步數
+              </p>
+              <p className="text-sm font-bold text-[#111111] tabular-nums">
+                {todayHabit.heartRateBpm ?? 74} BPM
+              </p>
+              <p className="text-[11px] text-text-muted inline-flex items-center gap-1 tabular-nums">
+                <Footprints className="h-3 w-3" />
+                {(todayHabit.dailySteps ?? 6840).toLocaleString("zh-TW")} 步
+              </p>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setWalletModalOpen(true)}
+              className="rounded-2xl bg-[#F5F6F8] border border-border-subtle p-3.5 text-left space-y-1"
+            >
+              <p className="text-[11px] font-semibold text-text-muted inline-flex items-center gap-1">
+                <Coins className="h-3.5 w-3.5 text-[#FF5500]" />
+                FIFO 效期點數
+              </p>
+              <p className="text-sm font-bold text-[#111111] tabular-nums">
+                {formatTokens(tokenBalance)} 幣
+              </p>
+              <p className="text-[11px] text-text-muted">
+                活動贈點優先扣除
+              </p>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Dual-Role Perspective Switcher Bar */}
