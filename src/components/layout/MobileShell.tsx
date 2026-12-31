@@ -70,8 +70,7 @@ export function MobileShell({ children }: MobileShellProps) {
     !hideChrome &&
     !isFoodScannerOpen &&
     Boolean(currentAccount) &&
-    appRoleMode === "USER" &&
-    (pathname === "/home" || pathname === "/community");
+    appRoleMode === "USER";
 
   const isRedirecting =
     !authHydrated ||

@@ -1,14 +1,4 @@
-import type { CoachProfile, CourseCategory } from "@/types/yunji";
-
-export function getCategoryCoverImage(category: CourseCategory): string {
-  if (category === "瑜珈 Yoga") return "/coaches/yoga.jpg";
-  if (category === "普拉提斯 Pilates") return "/coaches/pilates.jpg";
-  if (category === "舞蹈 Dance") return "/coaches/dance.jpg";
-  if (category === "有氧運動 HIIT" || category === "功能性訓練 FT") {
-    return "/coaches/hiit.jpg";
-  }
-  return "/coaches/fitness.jpg";
-}
+import type { CoachProfile } from "@/types/yunji";
 
 /**
  * 依據教練層級與主修項目對應高質感封面攝影大圖（全部存放於 /public/coaches/，符合 CSP 'self'）
