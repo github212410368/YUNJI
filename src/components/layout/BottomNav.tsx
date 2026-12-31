@@ -53,11 +53,11 @@ export function BottomNav() {
   return (
     <nav
       aria-label={appRoleMode === "COACH" ? "教練模式導覽列" : "主導覽列"}
-      className="shrink-0 z-30 bg-white/95 backdrop-blur-2xl border-t border-border-subtle px-2 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]"
+      className="shrink-0 z-30 bg-white border-t border-border-subtle px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <ul
         className={cn(
-          "grid gap-1",
+          "grid gap-0.5",
           appRoleMode === "COACH" ? "grid-cols-4" : "grid-cols-5"
         )}
       >
@@ -78,32 +78,19 @@ export function BottomNav() {
                 href={href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-1 py-1 rounded-xl transition-all duration-150 select-none",
+                  "flex flex-col items-center justify-center gap-1 py-1 transition-colors select-none",
                   isActive
-                    ? "text-[#111111]"
-                    : "text-[#9CA3AF] hover:text-[#52525B]"
+                    ? "text-[#111111] font-bold"
+                    : "text-[#6E6E73] font-medium hover:text-[#111111]"
                 )}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-2 h-[2.5px] w-6 rounded-full bg-[#FF5500]"
-                  />
-                )}
                 <Icon
                   className={cn(
-                    "h-[20px] w-[20px] transition-transform duration-150",
-                    isActive ? "stroke-[2.4]" : "stroke-[1.75]"
+                    "h-5 w-5",
+                    isActive ? "stroke-[2.3]" : "stroke-[1.8]"
                   )}
                 />
-                <span
-                  className={cn(
-                    "text-[11px] leading-none tracking-wide",
-                    isActive ? "font-bold text-[#111111]" : "font-medium"
-                  )}
-                >
-                  {label}
-                </span>
+                <span className="text-xs leading-none">{label}</span>
               </Link>
             </li>
           );

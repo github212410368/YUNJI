@@ -3,57 +3,54 @@
 @tailwind utilities;
 
 :root {
-  /* Template A (Daylight): Pure White Minimalist Athletic (Nike / Apple Fitness+ Style) */
+  /* YUNJI × Nike Training Club Clean Minimalist Palette (Exact Template Match) */
   --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f5f6f8;
+  --color-bg-secondary: #f6f6f7;
   --color-bg-elevated: #ffffff;
-  --color-bg-glass: rgba(255, 255, 255, 0.88);
+  --color-bg-glass: rgba(255, 255, 255, 0.94);
 
-  /* Strict 2-Color Discipline: Charcoal Black Primary + Energetic Coral Orange Accent */
+  /* Strict Monochrome + Electric Orange Discipline */
   --color-brand-lime: #111111;
   --color-brand-lime-dim: rgba(17, 17, 17, 0.06);
   --color-brand-orange: #ff5500;
-  --color-brand-orange-dim: rgba(255, 85, 0, 0.1);
-  --color-brand-cyan: #52525b;
+  --color-brand-orange-dim: rgba(255, 85, 0, 0.12);
+  --color-brand-cyan: #6e6e73;
 
-  /* Crisp High-Contrast Typography on Light Surfaces */
   --color-text-primary: #111111;
   --color-text-secondary: #52525b;
-  --color-text-muted: #8e929b;
+  --color-text-muted: #6e6e73;
   --color-text-inverse: #ffffff;
 
-  /* Clean Hairline Borders */
-  --color-border-subtle: #eceef2;
-  --color-border-strong: #d8dce3;
-  --color-border-glow: rgba(17, 17, 17, 0.25);
+  --color-border-subtle: #e8e8ec;
+  --color-border-strong: #d8d8df;
+  --color-border-glow: rgba(17, 17, 17, 0.22);
 
-  /* Subtle Semantic Status */
   --color-status-success: #16a34a;
   --color-status-warning: #d97706;
   --color-status-danger: #dc2626;
   --color-status-info: #2563eb;
 }
 
-/* Night Mode (18:00–05:59 Auto or Manual Dark): Sleek Carbon Dark Athletic */
+/* Night Mode (Exact Template Dark Tokens) */
 html.theme-dark {
-  --color-bg-primary: #0b0d12;
-  --color-bg-secondary: #151923;
-  --color-bg-elevated: #171c28;
-  --color-bg-glass: rgba(11, 13, 18, 0.88);
+  --color-bg-primary: #0b0b0d;
+  --color-bg-secondary: #16161a;
+  --color-bg-elevated: #16161a;
+  --color-bg-glass: rgba(11, 11, 13, 0.94);
 
-  --color-brand-lime: #f8fafc;
-  --color-brand-lime-dim: rgba(248, 250, 252, 0.1);
+  --color-brand-lime: #fafafa;
+  --color-brand-lime-dim: rgba(250, 250, 250, 0.1);
   --color-brand-orange: #ff5500;
   --color-brand-orange-dim: rgba(255, 85, 0, 0.16);
-  --color-brand-cyan: #94a3b8;
+  --color-brand-cyan: #9898a0;
 
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #cbd5e1;
-  --color-text-muted: #94a3b8;
-  --color-text-inverse: #0b0d12;
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #d4d4d8;
+  --color-text-muted: #9898a0;
+  --color-text-inverse: #111111;
 
-  --color-border-subtle: rgba(255, 255, 255, 0.09);
-  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-border-subtle: #25252b;
+  --color-border-strong: #32323a;
   --color-border-glow: rgba(255, 85, 0, 0.35);
 
   color-scheme: dark;
@@ -61,33 +58,35 @@ html.theme-dark {
 
 @layer base {
   html {
-    background-color: #eef0f4;
+    background-color: #f0f1f4;
     color: var(--color-text-primary);
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   html.theme-dark {
-    background-color: #06080d;
+    background-color: #050507;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: #eef0f4;
+    background-color: #f0f1f4;
     color: var(--color-text-primary);
+    font-family: var(--font-noto-sans-tc), "Microsoft JhengHei", "PingFang TC",
+      system-ui, -apple-system, sans-serif;
     font-feature-settings: "tnum" on, "lnum" on;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  html.theme-dark body {
+    background-color: #050507;
   }
 
   h1,
   h2,
   h3 {
     font-weight: 700;
-  }
-
-  html.theme-dark body {
-    background-color: #06080d;
   }
 }
 
@@ -99,84 +98,76 @@ html.theme-dark {
   scrollbar-width: none;
 }
 
-/* Airy light studio backdrop for desktop mobile preview */
 .desktop-stage-bg {
-  background-color: #eef0f4;
-  background-image: radial-gradient(
-      circle at 18% 18%,
-      rgba(255, 85, 0, 0.05),
-      transparent 42%
-    ),
-    radial-gradient(
-      circle at 82% 80%,
-      rgba(17, 17, 17, 0.04),
-      transparent 45%
-    );
-  transition: background-color 0.3s ease;
+  background-color: #f0f1f4;
+  transition: background-color 0.25s ease;
 }
 
 html.theme-dark .desktop-stage-bg {
-  background-color: #06080d;
-  background-image: radial-gradient(
-      circle at 18% 18%,
-      rgba(255, 85, 0, 0.11),
-      transparent 42%
-    ),
-    radial-gradient(
-      circle at 82% 80%,
-      rgba(56, 189, 248, 0.07),
-      transparent 45%
-    );
+  background-color: #050507;
 }
 
-/* Seamless Night Mode utility adaptation for Template A surfaces & ink */
+/* Seamless Dark Mode adaptation for template surfaces & ink */
 html.theme-dark .bg-white {
-  background-color: #11151e !important;
+  background-color: #0b0b0d !important;
 }
 
 html.theme-dark .bg-white\/95 {
-  background-color: rgba(11, 13, 18, 0.94) !important;
+  background-color: rgba(11, 11, 13, 0.96) !important;
 }
 
 html.theme-dark .bg-white\/90 {
-  background-color: rgba(17, 21, 30, 0.92) !important;
+  background-color: rgba(11, 11, 13, 0.92) !important;
 }
 
+html.theme-dark .bg-\[\#F6F6F7\],
 html.theme-dark .bg-\[\#F5F6F8\],
 html.theme-dark .bg-\[\#F9FAFB\],
 html.theme-dark .bg-\[\#F7F8FA\],
 html.theme-dark .bg-\[\#F3F4F6\] {
-  background-color: #181e2c !important;
+  background-color: #16161a !important;
 }
 
 html.theme-dark .bg-\[\#FFF8F5\],
 html.theme-dark .bg-\[\#FFF7ED\] {
   background-color: rgba(255, 85, 0, 0.12) !important;
-  border-color: rgba(255, 85, 0, 0.32) !important;
+  border-color: rgba(255, 85, 0, 0.3) !important;
 }
 
+html.theme-dark .border-\[\#E8E8EC\],
 html.theme-dark .border-\[\#E4E4E7\],
 html.theme-dark .border-\[\#E5E7EB\],
 html.theme-dark .border-\[\#D4D4D8\] {
-  border-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: #25252b !important;
 }
 
 html.theme-dark .bg-\[\#111111\] {
-  background-color: #1e2433 !important;
-  border-color: rgba(255, 255, 255, 0.14);
+  background-color: #fafafa !important;
+  color: #111111 !important;
+}
+
+html.theme-dark .bg-\[\#111111\] .text-white,
+html.theme-dark .bg-\[\#111111\].text-white {
+  color: #111111 !important;
+}
+
+html.theme-dark .keep-dark-card {
+  background-color: #16161a !important;
+  color: #ffffff !important;
 }
 
 html.theme-dark .text-\[\#111111\] {
-  color: #f8fafc !important;
+  color: #fafafa !important;
 }
 
 html.theme-dark .text-\[\#52525B\] {
-  color: #cbd5e1 !important;
+  color: #d4d4d8 !important;
 }
 
+html.theme-dark .text-\[\#6E6E73\],
 html.theme-dark .text-\[\#71717A\],
 html.theme-dark .text-\[\#9CA3AF\] {
-  color: #94a3b8 !important;
+  color: #9898a0 !important;
 }
 
 html.theme-dark .border-black\/10 {
@@ -189,7 +180,6 @@ html.theme-dark textarea {
   color-scheme: dark;
 }
 
-/* AI Food Vision Laser Scan Sweep */
 @keyframes yunji-laser-scan {
   0% {
     top: 4%;
