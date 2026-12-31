@@ -68,6 +68,13 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.13.0 — 2026-12-31｜全站五大分頁極簡留白重構（乾淨俐落、只留重點）
+- **探索首頁（[`src/app/home/page.tsx`](src/app/home/page.tsx)）**：收斂為 4 大核心區塊（時段問候、今日熱量與喝水焦點卡、AI 菜單與訓練排課入口、目標下拉選單＋16:9 大照片推薦教練），移除冗餘廣告與多餘橫向標籤列。
+- **社群打卡（[`src/app/community/page.tsx`](src/app/community/page.tsx)）**：改為「1 行極簡喝水列 ＋ 雙分頁（動態牆｜挑戰與轉教練）」，動態分類改用單一清楚下拉選單，排行榜預設收合。
+- **課程商城（[`src/app/store/page.tsx`](src/app/store/page.tsx)）**：改為「精簡錢包條 ＋ 三分頁（代幣儲值｜月訂閱｜精選課程）」，精選課程導入 2 欄標示明確下拉選單與 16:9 攝影大圖卡片。
+- **我的中心（[`src/app/profile/page.tsx`](src/app/profile/page.tsx)）**：整合為俐落個人檔案＋三項身體數據、分組式設定清單（教練模式切換、外觀色調、AI 規劃師、分享 App）、預約課表與登出按鈕。
+- **懸浮按鈕減法（[`src/components/layout/MobileShell.tsx`](src/components/layout/MobileShell.tsx)）**：`拍照記熱量` 浮動按鈕僅於首頁與社群出現，避免遮擋找教練、商城與個人頁面卡片。
+
 ### v0.12.0 — 2026-12-31｜找教練頁全面視覺翻新（標示明確的下拉選單 ＋ 16:9 攝影大圖教練卡片）
 - **六大運動分類攝影大圖封面（`public/coaches/*.jpg` & [`src/lib/coachVisuals.ts`](src/lib/coachVisuals.ts)）**：
   - 新增健身重訓、HIIT 有氧、瑜珈、普拉提斯、塑形舞蹈與物理復健共 6 張 16:9 商業級棚拍大圖，對應呈現於每位教練卡片上方。
