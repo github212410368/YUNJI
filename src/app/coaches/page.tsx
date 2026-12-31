@@ -1,27 +1,31 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
-  Award,
   BadgeCheck,
   Bookmark,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Coins,
   Flame,
   LocateFixed,
   MapPin,
   Radio,
+  RotateCcw,
   Search,
   ShieldCheck,
-  ShieldPlus,
+  SlidersHorizontal,
   Sparkles,
   Star,
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { COURSE_CATEGORIES } from "@/data/mockSeed";
 import { evaluateProximityArea } from "@/lib/geo";
-import { Badge, Button, Card, SectionHeader } from "@/components/ui";
+import { getCoachCoverImage } from "@/lib/coachVisuals";
+import { Button, Card } from "@/components/ui";
 import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import { CoachDetailDrawer } from "@/components/coaches/CoachDetailDrawer";
 import type { CoachProfile, CoachTier, CourseCategory } from "@/types/yunji";
@@ -29,13 +33,6 @@ import type { CoachProfile, CoachTier, CourseCategory } from "@/types/yunji";
 type TierFilter = "ALL" | CoachTier;
 type CategoryFilter = "ALL" | CourseCategory;
 type SpotlightFilter = "ALL" | "HOT" | "STAR" | "NEARBY" | "REAL";
-
-const TIER_TABS: { id: TierFilter; label: string; shortEn: string }[] = [
-  { id: "ALL", label: "全部", shortEn: "All" },
-  { id: "ELITE_COACH", label: "專業教練", shortEn: "Elite" },
-  { id: "PRO_BODY_MENTOR", label: "達人體格", shortEn: "Pro Body" },
-  { id: "REHAB_SPECIALIST", label: "復健治療師", shortEn: "Rehab" },
-];
 
 function CoachesContent() {
   const searchParams = useSearchParams();
@@ -55,6 +52,8 @@ function CoachesContent() {
   const [tierFilter, setTierFilter] = useState<TierFilter>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("ALL");
   const [onlineOnly, setOnlineOnly] = useState(false);
+  const [isRegionOpen, setIsRegionOpen] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(true);
   const [selectedCoach, setSelectedCoach] = useState<CoachProfile | null>(null);
 
   useEffect(() => {
@@ -88,6 +87,12 @@ function CoachesContent() {
     return { online, hot, star, nearby, real };
   }, [coaches, coachesWithProximity]);
 
+  const activeFilterCount =
+    (spotlightFilter !== "ALL" ? 1 : 0) +
+    (tierFilter !== "ALL" ? 1 : 0) +
+    (categoryFilter !== "ALL" ? 1 : 0) +
+    (onlineOnly ? 1 : 0);
+
   const filteredCoaches = useMemo(() => {
     return coachesWithProximity
       .filter(({ coach, proximity }) => {
@@ -112,7 +117,6 @@ function CoachesContent() {
         return matchTier && matchCat && matchOnline && matchQuery;
       })
       .sort((a, b) => {
-        // Real newly registered coaches & same-district nearby coaches surface cleanly
         if (a.coach.isRealRegistered !== b.coach.isRealRegistered) {
           return a.coach.isRealRegistered ? -1 : 1;
         }
@@ -132,36 +136,67 @@ function CoachesContent() {
     query,
   ]);
 
+  const resetAllFilters = () => {
+    setSpotlightFilter("ALL");
+    setTierFilter("ALL");
+    setCategoryFilter("ALL");
+    setOnlineOnly(false);
+    setQuery("");
+  };
+
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title="探索認證教練"
-        subtitle="熱門、明星、附近區域與真人進駐教練一鍵篩選"
-        className="mb-1"
-      />
-
-      {/* Privacy-Safe GPS District Bar */}
-      <Card variant="elevated" padding="sm" className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <MapPin className="h-4 w-4 text-[#FF5500] shrink-0" />
-            <span className="text-xs font-bold text-[#111111] truncate">
-              目前區域：{user.districtLabel}
-            </span>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            isLoading={isDetectingGps}
-            onClick={detectUserDistrictByGps}
-            className="h-7 px-2.5 text-[11px] shrink-0"
-          >
-            <LocateFixed className="h-3 w-3 text-[#FF5500]" />
-            GPS 定位
-          </Button>
+      {/* 1. Compact Header + Location Pill */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#111111]">
+            找教練
+          </h1>
+          <p className="text-[11px] text-text-muted">
+            點擊照片卡片查看執照與預約 1對1／團課
+          </p>
         </div>
 
-        <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setIsRegionOpen((prev) => !prev)}
+          aria-expanded={isRegionOpen}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F6F8] border border-border-subtle px-3 py-1.5 text-xs font-bold text-[#111111] hover:border-[#FF5500] transition-colors shrink-0"
+        >
+          <MapPin className="h-3.5 w-3.5 text-[#FF5500] shrink-0" />
+          <span className="max-w-[116px] truncate">{user.districtLabel}</span>
+          {isRegionOpen ? (
+            <ChevronUp className="h-3.5 w-3.5 text-text-muted" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+          )}
+        </button>
+      </div>
+
+      {/* Collapsible Privacy-Safe Taiwan 22-City / 368-District Panel */}
+      {isRegionOpen && (
+        <Card variant="elevated" padding="sm" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold text-[#111111]">
+                設定所在縣市與區域（找附近教練用）
+              </p>
+              <p className="text-[10px] text-text-muted">
+                全台灣 22 縣市・368 鄉鎮市區，僅配對區域絕不公開精準位置
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={isDetectingGps}
+              onClick={detectUserDistrictByGps}
+              className="h-7 px-2.5 text-[11px] shrink-0"
+            >
+              <LocateFixed className="h-3 w-3 text-[#FF5500]" />
+              GPS 定位
+            </Button>
+          </div>
+
           <TaiwanRegionSelector
             idPrefix="coaches-region"
             size="sm"
@@ -170,250 +205,224 @@ function CoachesContent() {
             cityAriaLabel="選擇探索縣市"
             districtAriaLabel="選擇探索鄉鎮市區"
           />
+
           <div className="flex items-center justify-between text-[10px] text-text-muted">
-            <span>支援全台灣 22 縣市・368 鄉鎮市區配對</span>
-            <span className="inline-flex items-center gap-1 shrink-0">
-              <ShieldCheck className="h-3 w-3 text-[#111111]" />
-              不公開精準定位
+            <span className="inline-flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3 text-[#FF5500]" />
+              隱私安全：僅顯示同區域／鄰近區域標籤
             </span>
+            <button
+              type="button"
+              onClick={() => setIsRegionOpen(false)}
+              className="font-bold text-[#111111] hover:underline"
+            >
+              完成收合
+            </button>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
 
-      {/* Featured Spotlight Tabs: 全部 / 熱門 / 明星 / 附近區域 / 真人進駐 */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        {[
-          { id: "ALL" as const, label: `全部 (${coaches.length})`, icon: null },
-          { id: "HOT" as const, label: `熱門教練 (${counts.hot})`, icon: Flame },
-          {
-            id: "STAR" as const,
-            label: `明星教練 (${counts.star})`,
-            icon: Star,
-          },
-          {
-            id: "NEARBY" as const,
-            label: `附近區域 (${counts.nearby})`,
-            icon: MapPin,
-          },
-          ...(counts.real > 0
-            ? [
-                {
-                  id: "REAL" as const,
-                  label: `真人進駐 (${counts.real})`,
-                  icon: Sparkles,
-                },
-              ]
-            : []),
-        ].map((item) => {
-          const active = spotlightFilter === item.id;
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSpotlightFilter(item.id)}
-              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold border transition-all ${
-                active
-                  ? item.id === "HOT" || item.id === "NEARBY"
-                    ? "bg-[#FF5500] text-white border-[#FF5500]"
-                    : "bg-[#111111] text-white border-[#111111]"
-                  : "bg-white text-text-secondary border-border-subtle hover:border-[#111111]/40"
-              }`}
-            >
-              {Icon && <Icon className="h-3.5 w-3.5" />}
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜尋教練姓名、行政區（如淡水區）、認證或專長..."
-          className="w-full h-10 rounded-2xl bg-[#F5F6F8] border border-border-subtle pl-10 pr-4 text-xs text-[#111111] placeholder:text-text-muted focus:outline-none focus:bg-white focus:border-[#111111] transition-colors"
-        />
-      </div>
-
-      {/* 3-Tier Switcher Tabs */}
-      <div className="grid grid-cols-4 gap-1 rounded-2xl bg-[#F5F6F8] border border-border-subtle p-1">
-        {TIER_TABS.map((tab) => {
-          const active = tierFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setTierFilter(tab.id)}
-              className={`rounded-xl py-1.5 px-1 text-center transition-all ${
-                active
-                  ? "bg-[#111111] text-white shadow-xs"
-                  : "text-text-secondary hover:text-[#111111]"
-              }`}
-            >
-              <span className="block text-[11px] font-bold leading-tight">
-                {tab.label}
-              </span>
-              <span
-                className={`block font-display text-[9px] mt-0.5 ${
-                  active ? "text-white/75" : "text-text-muted"
-                }`}
-              >
-                {tab.shortEn}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* "僅看目前可即時連線" Toggle Switch */}
-      <div className="flex items-center justify-between rounded-2xl bg-[#F5F6F8] border border-border-subtle px-3.5 py-2">
+      {/* 2. Search Bar + Collapsible Labeled Dropdown Filter Box */}
+      <div className="space-y-2.5">
         <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-          </span>
-          <span className="text-xs font-semibold text-[#111111]">
-            僅看目前可即時連線
-          </span>
-          <span className="text-[11px] text-text-muted">
-            ({counts.online} 位在線)
-          </span>
-        </div>
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜尋教練姓名、區域或專長…"
+              className="w-full h-10 rounded-2xl bg-[#F5F6F8] border border-border-subtle pl-9 pr-3 text-xs text-[#111111] placeholder:text-text-muted focus:outline-none focus:bg-white focus:border-[#FF5500] transition-colors"
+            />
+          </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={onlineOnly}
-          aria-label="僅看目前可即時連線"
-          onClick={() => setOnlineOnly((prev) => !prev)}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-            onlineOnly ? "bg-[#111111]" : "bg-[#D4D4D8]"
-          }`}
-        >
-          <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-              onlineOnly ? "translate-x-6" : "translate-x-1"
-            }`}
-          />
-        </button>
-      </div>
-
-      {/* 6 Course Category Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <button
-          type="button"
-          onClick={() => setCategoryFilter("ALL")}
-          className={`shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
-            categoryFilter === "ALL"
-              ? "bg-[#111111] text-white border-[#111111]"
-              : "bg-white text-text-muted border-border-subtle"
-          }`}
-        >
-          全部分類
-        </button>
-        {COURSE_CATEGORIES.map((cat) => {
-          const active = categoryFilter === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
-                active
-                  ? "bg-[#FFF1EB] text-[#FF5500] border-[#FF5500]/35"
-                  : "bg-white text-text-muted border-border-subtle hover:text-[#111111]"
-              }`}
-            >
-              {cat}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Results Count */}
-      <div className="flex items-center justify-between text-[11px] text-text-muted px-0.5">
-        <span>共 {filteredCoaches.length} 位符合條件教練</span>
-        {(spotlightFilter !== "ALL" ||
-          tierFilter !== "ALL" ||
-          categoryFilter !== "ALL" ||
-          onlineOnly ||
-          query) && (
           <button
             type="button"
-            onClick={() => {
-              setSpotlightFilter("ALL");
-              setTierFilter("ALL");
-              setCategoryFilter("ALL");
-              setOnlineOnly(false);
-              setQuery("");
-            }}
-            className="text-[#FF5500] font-semibold hover:underline"
+            onClick={() => setIsFilterOpen((prev) => !prev)}
+            aria-expanded={isFilterOpen}
+            className={`inline-flex items-center gap-1.5 h-10 rounded-2xl px-3 text-xs font-bold border transition-colors shrink-0 ${
+              isFilterOpen || activeFilterCount > 0
+                ? "bg-[#111111] text-white border-[#111111]"
+                : "bg-[#F5F6F8] text-[#111111] border-border-subtle"
+            }`}
           >
-            重設篩選
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF5500]" />
+            <span>篩選{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+          </button>
+        </div>
+
+        {/* Clean 2x2 Labeled Dropdowns — Every box clearly says what it filters */}
+        {isFilterOpen && (
+          <Card variant="elevated" padding="sm" className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-spotlight"
+                  className="text-[10px] font-bold text-text-muted pl-0.5 block"
+                >
+                  精選推薦
+                </label>
+                <select
+                  id="filter-spotlight"
+                  value={spotlightFilter}
+                  onChange={(e) =>
+                    setSpotlightFilter(e.target.value as SpotlightFilter)
+                  }
+                  className="w-full h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs font-bold text-[#111111] focus:outline-none focus:border-[#FF5500]"
+                >
+                  <option value="ALL">全部教練 ({coaches.length})</option>
+                  <option value="HOT">熱門教練 ({counts.hot})</option>
+                  <option value="STAR">明星教練 ({counts.star})</option>
+                  <option value="NEARBY">附近區域 ({counts.nearby})</option>
+                  {counts.real > 0 && (
+                    <option value="REAL">真人進駐 ({counts.real})</option>
+                  )}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-tier"
+                  className="text-[10px] font-bold text-text-muted pl-0.5 block"
+                >
+                  教練層級
+                </label>
+                <select
+                  id="filter-tier"
+                  value={tierFilter}
+                  onChange={(e) => setTierFilter(e.target.value as TierFilter)}
+                  className="w-full h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs font-bold text-[#111111] focus:outline-none focus:border-[#FF5500]"
+                >
+                  <option value="ALL">全部層級</option>
+                  <option value="ELITE_COACH">專業教練 Elite</option>
+                  <option value="PRO_BODY_MENTOR">達人體格 Pro Body</option>
+                  <option value="REHAB_SPECIALIST">復健治療師 Rehab</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-category"
+                  className="text-[10px] font-bold text-text-muted pl-0.5 block"
+                >
+                  運動項目
+                </label>
+                <select
+                  id="filter-category"
+                  value={categoryFilter}
+                  onChange={(e) =>
+                    setCategoryFilter(e.target.value as CategoryFilter)
+                  }
+                  className="w-full h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs font-bold text-[#111111] focus:outline-none focus:border-[#FF5500]"
+                >
+                  <option value="ALL">全部運動分類</option>
+                  {COURSE_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-online"
+                  className="text-[10px] font-bold text-text-muted pl-0.5 block"
+                >
+                  連線狀態
+                </label>
+                <select
+                  id="filter-online"
+                  value={onlineOnly ? "ONLINE" : "ALL"}
+                  onChange={(e) => setOnlineOnly(e.target.value === "ONLINE")}
+                  className="w-full h-9 rounded-xl bg-white border border-border-subtle px-2.5 text-xs font-bold text-[#111111] focus:outline-none focus:border-[#FF5500]"
+                >
+                  <option value="ALL">不限在線狀態</option>
+                  <option value="ONLINE">
+                    僅看即時在線 ({counts.online})
+                  </option>
+                </select>
+              </div>
+            </div>
+          </Card>
+        )}
+      </div>
+
+      {/* Results Count + Quick Reset */}
+      <div className="flex items-center justify-between text-[11px] text-text-muted px-0.5">
+        <span>
+          找到 <strong className="text-[#111111]">{filteredCoaches.length}</strong>{" "}
+          位符合條件教練
+        </span>
+        {(activeFilterCount > 0 || query) && (
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="inline-flex items-center gap-1 text-[#FF5500] font-bold hover:underline"
+          >
+            <RotateCcw className="h-3 w-3" />
+            清除條件
           </button>
         )}
       </div>
 
-      {/* Coach Cards */}
-      <div className="space-y-3">
+      {/* 3. Big Editorial Photo Coach Cards */}
+      <div className="space-y-4">
         {filteredCoaches.map(({ coach, proximity }) => {
           const isSaved = savedCoachIds.includes(coach.id);
+          const cover = getCoachCoverImage(coach);
+
+          // Show at most 1 signature spotlight tag to keep photo super clean
+          const spotlightTag = coach.isRealRegistered
+            ? { label: "真人進駐", icon: Sparkles, bg: "bg-[#FF5500] text-white" }
+            : coach.isStarCoach
+              ? { label: "明星教練", icon: Star, bg: "bg-[#111111]/90 text-white" }
+              : coach.isHotCoach
+                ? { label: "熱門推薦", icon: Flame, bg: "bg-[#FF5500] text-white" }
+                : null;
+          const SpotlightIcon = spotlightTag?.icon;
 
           return (
             <Card
               key={coach.id}
               interactive
+              padding="none"
               onClick={() => setSelectedCoach(coach)}
-              className="space-y-3"
+              className="overflow-hidden"
             >
-              {/* Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative shrink-0">
-                    <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${coach.avatarGradient} font-display text-sm font-extrabold text-white`}
-                    >
-                      {coach.avatarInitials}
-                    </div>
-                    {coach.isOnlineNow && (
-                      <span
-                        title="目前可即時連線"
-                        className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white"
-                      />
-                    )}
-                  </div>
+              {/* Big 16:9 Studio Cover Photo with Crisp Text Scrim */}
+              <div className="relative h-48 w-full overflow-hidden bg-[#181E2C]">
+                <Image
+                  src={cover.src}
+                  alt={cover.alt}
+                  fill
+                  sizes="(max-width: 480px) 100vw, 420px"
+                  className="object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10"
+                />
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="text-[15px] font-bold text-[#111111]">
-                        {coach.name}
-                      </h3>
-                      <span className="font-display text-xs text-text-muted">
-                        {coach.englishName}
-                      </span>
-                      <BadgeCheck className="h-4 w-4 text-[#FF5500] shrink-0" />
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      {coach.isRealRegistered && (
-                        <Badge variant="orange">真人進駐</Badge>
-                      )}
-                      {coach.isStarCoach && <Badge variant="lime">明星</Badge>}
-                      {coach.isHotCoach && !coach.isRealRegistered && (
-                        <Badge variant="orange">熱門</Badge>
-                      )}
-                      <Badge variant="default">{coach.tierLabel}</Badge>
-                      <span className="inline-flex items-center gap-0.5 text-[11px] text-[#111111] font-display font-bold">
-                        <Star className="h-3 w-3 text-[#FF5500] fill-current" />
-                        {coach.rating.toFixed(1)}
-                      </span>
-                    </div>
-                  </div>
+                {/* Top-Left: Spotlight + Live Dot */}
+                <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                  {spotlightTag && SpotlightIcon && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm backdrop-blur-md ${spotlightTag.bg}`}
+                    >
+                      <SpotlightIcon className="h-3 w-3" />
+                      {spotlightTag.label}
+                    </span>
+                  )}
+                  {coach.isOnlineNow && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                      <Radio className="h-2.5 w-2.5 animate-pulse" />
+                      即時在線
+                    </span>
+                  )}
                 </div>
 
+                {/* Top-Right: Frosted Bookmark */}
                 <button
                   type="button"
                   onClick={(e) => {
@@ -421,86 +430,81 @@ function CoachesContent() {
                     toggleSaveCoach(coach.id);
                   }}
                   aria-label={isSaved ? "取消收藏教練" : "收藏教練"}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                  className={`absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
                     isSaved
-                      ? "bg-[#111111] border-[#111111] text-white"
-                      : "bg-[#F5F6F8] border-border-subtle text-text-muted hover:text-[#111111]"
+                      ? "bg-[#FF5500] border-[#FF5500] text-white"
+                      : "bg-black/45 border-white/20 text-white hover:bg-black/65"
                   }`}
                 >
                   <Bookmark
-                    className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`}
+                    className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`}
                   />
                 </button>
-              </div>
 
-              {/* Proximity & Credential Highlight */}
-              <div className="rounded-xl bg-[#F5F6F8] px-3 py-2 space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#111111] truncate">
-                    {coach.tier === "REHAB_SPECIALIST" ? (
-                      <ShieldPlus className="h-3.5 w-3.5 text-[#FF5500] shrink-0" />
-                    ) : (
-                      <Award className="h-3.5 w-3.5 text-[#111111] shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {coach.rehabLicenseCode
-                        ? `執照：${coach.rehabLicenseCode}`
-                        : coach.promotionBadge || coach.title}
+                {/* Bottom Overlay on Photo: Identity + Price */}
+                <div className="absolute bottom-3 inset-x-3.5 flex items-end justify-between gap-2 text-white">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-lg font-extrabold tracking-tight text-white leading-none">
+                        {coach.name}
+                      </h3>
+                      <BadgeCheck className="h-4 w-4 text-[#FF5500] shrink-0" />
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-white/15 backdrop-blur-md px-1.5 py-0.5 font-display text-[11px] font-bold text-white">
+                        <Star className="h-2.5 w-2.5 text-[#FF5500] fill-current" />
+                        {coach.rating.toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-white/85 font-medium mt-1 truncate">
+                      {coach.tierLabel} ・ {cover.categoryLabel}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 rounded-xl bg-black/60 backdrop-blur-md border border-white/15 px-2.5 py-1.5 text-right">
+                    <span className="inline-flex items-center gap-1 font-display text-xs font-extrabold text-white">
+                      <Coins className="h-3.5 w-3.5 text-[#FF5500]" />
+                      {coach.hourlyTokens}
                     </span>
-                  </span>
-                  {proximity.isNearby && (
-                    <Badge variant="orange" className="shrink-0">
-                      {proximity.isSameDistrict ? "同區域" : "附近區域"}
-                    </Badge>
-                  )}
+                    <span className="block text-[9px] text-white/70 leading-none mt-0.5">
+                      幣 / 堂
+                    </span>
+                  </div>
                 </div>
-                <p className="text-[11px] text-text-secondary line-clamp-2">
-                  {coach.highlightAchievement}
+              </div>
+
+              {/* Clean Compact Bottom Info Area (2 lines only — zero clutter) */}
+              <div className="p-3.5 space-y-2.5">
+                <p className="text-xs font-semibold text-[#111111] line-clamp-1">
+                  {coach.highlightAchievement || coach.title}
                 </p>
-              </div>
 
-              {/* Categories & Live status */}
-              <div className="flex flex-wrap gap-1.5">
-                {coach.categories.map((cat) => (
-                  <Badge key={cat} variant="outline">
-                    {cat}
-                  </Badge>
-                ))}
-                {coach.isOnlineNow && (
-                  <Badge variant="success" dot>
-                    <Radio className="h-2.5 w-2.5" />
-                    可即時連線
-                  </Badge>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="pt-3 border-t border-border-subtle flex items-center justify-between gap-2">
-                <div className="space-y-1 text-[11px] text-text-muted min-w-0">
-                  <div className="flex items-center gap-1 truncate">
-                    <MapPin className="h-3 w-3 text-[#FF5500] shrink-0" />
-                    <span className="truncate">{proximity.proximityLabel}</span>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-border-subtle">
+                  <div className="space-y-0.5 text-[11px] text-text-muted min-w-0">
+                    <div className="flex items-center gap-1 truncate">
+                      <MapPin className="h-3 w-3 text-[#FF5500] shrink-0" />
+                      <span
+                        className={`truncate ${
+                          proximity.isNearby ? "font-bold text-[#111111]" : ""
+                        }`}
+                      >
+                        {proximity.proximityLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-[10px] text-text-muted">
+                      <Calendar className="h-3 w-3 shrink-0" />
+                      <span>最快：{coach.nextAvailableSlot}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 text-text-secondary">
-                    <Calendar className="h-3 w-3 text-[#111111] shrink-0" />
-                    <span>最快：{coach.nextAvailableSlot}</span>
-                  </div>
-                </div>
 
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <span className="inline-flex items-center gap-1 font-display text-xs font-extrabold text-[#111111]">
-                    <Coins className="h-3.5 w-3.5 text-[#FF5500]" />
-                    {coach.hourlyTokens} 幣 / 堂
-                  </span>
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant="accent"
+                    className="shrink-0"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedCoach(coach);
                     }}
                   >
-                    詳情與預約
+                    查看與預約
                   </Button>
                 </div>
               </div>
@@ -511,23 +515,13 @@ function CoachesContent() {
         {filteredCoaches.length === 0 && (
           <Card className="text-center py-8 space-y-2">
             <p className="text-sm font-bold text-[#111111]">
-              此篩選條件下目前沒有教練
+              目前篩選條件下沒有符合的教練
             </p>
             <p className="text-xs text-text-muted">
-              可以切換其他行政區（例如新北市淡水區／台北市信義區）或點下方重設篩選
+              可切換其他縣市區域或重設篩選條件檢視所有認證教練
             </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setSpotlightFilter("ALL");
-                setTierFilter("ALL");
-                setCategoryFilter("ALL");
-                setOnlineOnly(false);
-                setQuery("");
-              }}
-            >
-              顯示全部教練
+            <Button size="sm" variant="outline" onClick={resetAllFilters}>
+              重設篩選條件
             </Button>
           </Card>
         )}
@@ -547,7 +541,7 @@ export default function CoachesPage() {
     <Suspense
       fallback={
         <div className="py-12 text-center text-xs text-text-muted">
-          正在載入教練生態圈...
+          正在載入認證教練名單…
         </div>
       }
     >
