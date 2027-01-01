@@ -38,6 +38,37 @@ import type { CarbCycleMode, PeriodPhase } from "@/types/yunji";
 
 type ScheduleTab = "TRAINING" | "DIET" | "BODY";
 
+// 兩段式快速訓練項目選單（1. 先選大類 → 2. 直接點選細項）
+const WORKOUT_CATALOG: {
+  category: string;
+  items: string[];
+}[] = [
+  {
+    category: "健身",
+    items: ["練腿", "練胸", "練背", "練肩", "手臂", "核心腹肌", "全身重訓"],
+  },
+  {
+    category: "跳舞",
+    items: ["Locking", "Hip-Hop", "K-Pop", "Popping", "Jazz Funk", "現代舞"],
+  },
+  {
+    category: "有氧",
+    items: ["慢跑", "HIIT 間歇", "飛輪", "跳繩", "游泳", "爬坡快走"],
+  },
+  {
+    category: "瑜珈",
+    items: ["流動瑜珈", "伸展放鬆", "核心瑜珈", "陰瑜珈"],
+  },
+  {
+    category: "普拉提斯",
+    items: ["墊上核心", "器械核心", "骨盆穩定", "肩頸雕塑"],
+  },
+  {
+    category: "功能訓練",
+    items: ["壺鈴", "TRX 懸吊", "HYROX", "爆發力"],
+  },
+];
+
 const WEEKLY_PRESETS: {
   label: string;
   high: number;
@@ -50,10 +81,10 @@ const WEEKLY_PRESETS: {
 ];
 
 const PERIOD_PHASES: { phase: PeriodPhase; tip: string }[] = [
-  { phase: "經期中", tip: "建議改為溫和伸展、瑜珈與核心呼吸，多補溫水" },
-  { phase: "濾泡期", tip: "體力與恢復力佳，適合安排力量訓練或中／高碳日" },
-  { phase: "排卵期", tip: "運動表現高峰期，注意熱身與關節保護" },
-  { phase: "黃體期", tip: "易水腫與疲勞，可採中強度穩定有氧與充足睡眠" },
+  { phase: "經期中", tip: "建議溫和伸展、瑜珈與核心呼吸，多補溫水" },
+  { phase: "濾泡期", tip: "恢復力佳，適合安排力量訓練或中／高碳日" },
+  { phase: "排卵期", tip: "體能高峰期，注意熱身與關節保護" },
+  { phase: "黃體期", tip: "可採中強度穩定有氧並保持充足睡眠" },
 ];
 
 function cycleNextCarb(mode: CarbCycleMode): CarbCycleMode {
@@ -100,12 +131,19 @@ export default function SchedulePage() {
   const [weekOffset, setWeekOffset] = useState(0);
   const [activeTab, setActiveTab] = useState<ScheduleTab>("TRAINING");
   const [showWeeklyCarbEditor, setShowWeeklyCarbEditor] = useState(false);
+  const [showWorkoutPicker, setShowWorkoutPicker] = useState(false);
 
-  const [workoutTitle, setWorkoutTitle] = useState("");
-  const [workoutDetail, setWorkoutDetail] = useState("");
-  const [workoutTime, setWorkoutTime] = useState("18:30");
+  // 兩段式訓練選擇器狀態
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    WORKOUT_CATALOG[0].category
+  );
+  const [selectedSubItem, setSelectedSubItem] = useState<string>(
+    WORKOUT_CATALOG[0].items[0]
+  );
+  const [customNote, setCustomNote] = useState("");
+  const [workoutTime, setWorkoutTime] = useState("19:00");
 
-  // Body & Lifestyle Form States
+  // 身體與生活紀錄表單
   const [sleepHours, setSleepHours] = useState(
     String(schedulePlanner.sleepHours)
   );
@@ -136,7 +174,6 @@ export default function SchedulePage() {
     String(todayHabit.dailySteps ?? 6840)
   );
 
-  // 真實日期週曆（支援切換上週／本週／下週與台灣／國際特別節日）
   const weekSlots = useMemo(
     () => getWeekCalendarSlots(weekOffset),
     [weekOffset]
@@ -166,7 +203,14 @@ export default function SchedulePage() {
     [selectedDayCarbMode]
   );
 
-  const weekRangeLabel = `${weekSlots[0].monthDayLabel} – ${weekSlots[6].monthDayLabel}`;
+  const activeCategoryGroup = useMemo(
+    () =>
+      WORKOUT_CATALOG.find((c) => c.category === selectedCategory) ||
+      WORKOUT_CATALOG[0],
+    [selectedCategory]
+  );
+
+  const weekRangeLabel = `${weekSlots[0].monthDayLabel}–${weekSlots[6].monthDayLabel}`;
 
   const nutrition = useMemo(
     () => selectTodayNutritionTotals({ todayHabit, user }),
@@ -183,6 +227,14 @@ export default function SchedulePage() {
     [schedulePlanner.workouts, selectedDayKey]
   );
 
+  const handleSelectCategory = (cat: string) => {
+    setSelectedCategory(cat);
+    const group = WORKOUT_CATALOG.find((c) => c.category === cat);
+    if (group && group.items.length > 0) {
+      setSelectedSubItem(group.items[0]);
+    }
+  };
+
   const handleAdjustHighDays = (delta: number) => {
     const nextHigh = Math.max(0, Math.min(7, weeklyCounts.high + delta));
     const nextLow = Math.min(weeklyCounts.low, 7 - nextHigh);
@@ -195,17 +247,15 @@ export default function SchedulePage() {
     setWeeklyCarbCounts(nextHigh, nextLow);
   };
 
-  const handleAddWorkout = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!workoutTitle.trim()) return;
+  const handleConfirmAddWorkout = () => {
     addScheduleWorkout({
       dayKey: selectedDayKey,
       time: workoutTime || "今日",
-      title: workoutTitle,
-      detail: workoutDetail || "自主訓練紀錄",
+      title: `${selectedCategory}・${selectedSubItem}`,
+      detail: customNote.trim() || `${selectedDayCarbMode}自主訓練`,
     });
-    setWorkoutTitle("");
-    setWorkoutDetail("");
+    setCustomNote("");
+    setShowWorkoutPicker(false);
   };
 
   const handleSaveBodyMetrics = (e: React.FormEvent) => {
@@ -230,18 +280,17 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="space-y-5 pb-6">
-      {/* Top Bar */}
+    <div className="space-y-4 pb-6">
+      {/* Compact Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/home"
           className="inline-flex items-center gap-1 text-xs font-bold text-[#6E6E73] hover:text-[#111111]"
         >
           <ArrowLeft className="h-4 w-4" />
-          返回今日
+          今日
         </Link>
 
-        {/* Week Navigation (Prev / Current / Next) */}
         <div className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F7] px-2 py-1 text-xs font-bold text-[#111111]">
           <button
             type="button"
@@ -269,17 +318,18 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      <div>
+      {/* Compact Title */}
+      <div className="flex items-baseline justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
-          日程表與健康紀錄
+          日程表
         </h1>
-        <p className="text-xs text-[#6E6E73] mt-0.5">
-          {selectedSlot.fullDateLabel}
+        <span className="text-xs font-semibold text-[#6E6E73] tabular-nums">
+          {selectedSlot.monthDayLabel} ({selectedSlot.dayKey.replace("週", "")})
           {selectedSlot.holiday ? ` • ${selectedSlot.holiday.name}` : ""}
-        </p>
+        </span>
       </div>
 
-      {/* 7-Day Real Calendar Strip with Carb Tag & Special Holiday Marker */}
+      {/* 7-Day Real Calendar Strip */}
       <div className="grid grid-cols-7 gap-1.5">
         {weekSlots.map((slot) => {
           const active = slot.dayKey === selectedDayKey;
@@ -292,7 +342,7 @@ export default function SchedulePage() {
               key={slot.dateIso}
               type="button"
               onClick={() => setScheduleDayKey(slot.dayKey)}
-              className={`relative rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition-all ${
+              className={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition-all ${
                 active
                   ? "bg-[#111111] text-white"
                   : "bg-[#F6F6F7] text-[#111111] hover:opacity-85"
@@ -300,7 +350,7 @@ export default function SchedulePage() {
             >
               <span
                 className={`text-[10px] font-bold ${
-                  active ? "text-white/75" : "text-[#6E6E73]"
+                  active ? "text-white/70" : "text-[#6E6E73]"
                 }`}
               >
                 {slot.dayKey.replace("週", "")}
@@ -316,7 +366,7 @@ export default function SchedulePage() {
               >
                 {shortCarb}
               </span>
-              {slot.holiday && (
+              {slot.holiday ? (
                 <span
                   className={`text-[9px] font-bold truncate max-w-full leading-none ${
                     active ? "text-[#F5C563]" : "text-[#FF5500]"
@@ -324,8 +374,7 @@ export default function SchedulePage() {
                 >
                   {slot.holiday.shortLabel}
                 </span>
-              )}
-              {slot.isToday && !slot.holiday && (
+              ) : slot.isToday ? (
                 <span
                   className={`text-[9px] font-bold leading-none ${
                     active ? "text-[#FF5500]" : "text-[#6E6E73]"
@@ -333,41 +382,41 @@ export default function SchedulePage() {
                 >
                   今天
                 </span>
-              )}
+              ) : null}
             </button>
           );
         })}
       </div>
 
-      {/* Special Holiday Banner (Auto-appears on New Year, Christmas, Lunar New Year, etc.) */}
+      {/* Special Holiday Compact Banner */}
       {selectedSlot.holiday && (
-        <section className="rounded-3xl bg-[#FFF8F5] border border-[#FF5500]/25 p-4 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF5500]">
-              <Sparkles className="h-3.5 w-3.5" />
-              特別節日・{selectedSlot.holiday.name}（{selectedSlot.monthDayLabel}）
-            </span>
-            {selectedSlot.holiday.isFeastDay &&
-              selectedDayCarbMode !== "高碳日" && (
-                <button
-                  type="button"
-                  onClick={() => setDayCarbOverride(selectedDayKey, "高碳日")}
-                  className="shrink-0 rounded-full bg-[#FF5500] text-white px-2.5 py-1 text-[10px] font-bold"
-                >
-                  聚餐日・設高碳
-                </button>
-              )}
+        <div className="rounded-2xl bg-[#FFF8F5] border border-[#FF5500]/20 px-4 py-3 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#FF5500] inline-flex items-center gap-1">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              {selectedSlot.holiday.name}（{selectedSlot.monthDayLabel}）
+            </p>
+            <p className="text-[11px] text-[#52525B] truncate mt-0.5">
+              {selectedSlot.holiday.fitnessTip}
+            </p>
           </div>
-          <p className="text-xs text-[#52525B] leading-relaxed">
-            {selectedSlot.holiday.fitnessTip}
-          </p>
-        </section>
+          {selectedSlot.holiday.isFeastDay &&
+            selectedDayCarbMode !== "高碳日" && (
+              <button
+                type="button"
+                onClick={() => setDayCarbOverride(selectedDayKey, "高碳日")}
+                className="shrink-0 rounded-full bg-[#FF5500] text-white px-2.5 py-1 text-[10px] font-bold"
+              >
+                改高碳
+              </button>
+            )}
+        </div>
       )}
 
-      {/* 3 Clean Underlined Tabs */}
+      {/* 3 Clean Tabs */}
       <div className="flex gap-5 border-b border-border-subtle">
         {[
-          { id: "TRAINING" as const, label: "運動・週碳循環" },
+          { id: "TRAINING" as const, label: "運動・碳循環" },
           { id: "DIET" as const, label: "飲食・喝水" },
           { id: "BODY" as const, label: "睡眠・圍度・經期" },
         ].map((tab) => {
@@ -377,10 +426,10 @@ export default function SchedulePage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`pb-2.5 text-xs font-bold border-b-2 transition-colors ${
+              className={`pb-2 text-xs font-bold border-b-2 transition-colors ${
                 active
                   ? "border-[#111111] text-[#111111]"
-                  : "border-transparent text-[#6E6E73] hover:text-[#111111]"
+                  : "border-transparent text-[#6E6E73]"
               }`}
             >
               {tab.label}
@@ -389,235 +438,290 @@ export default function SchedulePage() {
         })}
       </div>
 
-      {/* ==================== TAB 1: 每週碳循環 ＋ 運動課表 ==================== */}
+      {/* ==================== TAB 1: 精簡週碳循環 ＋ 兩段式快選訓練 ==================== */}
       {activeTab === "TRAINING" && (
-        <div className="space-y-5">
-          {/* Today's Carb Status (Derived automatically from Weekly Plan — No daily reset!) */}
-          <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#6E6E73]">
-                    <Flame className="h-3.5 w-3.5 text-[#FF5500]" />
-                    {selectedSlot.dayKey}（{selectedSlot.monthDayLabel}）
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                      selectedDayCarbMode === "高碳日"
-                        ? "bg-[#FF5500] text-white"
-                        : selectedDayCarbMode === "低碳日"
-                        ? "bg-emerald-600 text-white"
-                        : "bg-[#111111] text-white"
-                    }`}
-                  >
-                    {selectedDayCarbMode}
-                  </span>
-                </div>
-                <p className="text-xs font-bold text-[#111111]">
-                  建議 {selectedCarbTarget.caloriesGoal} kcal •{" "}
-                  {selectedCarbTarget.carbsLabel}
-                </p>
-                <p className="text-[11px] text-[#6E6E73]">
-                  {selectedCarbTarget.desc}
-                </p>
+        <div className="space-y-4">
+          {/* Compact Weekly Carb Card */}
+          <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Flame className="h-4 w-4 text-[#FF5500] shrink-0" />
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0 ${
+                    selectedDayCarbMode === "高碳日"
+                      ? "bg-[#FF5500] text-white"
+                      : selectedDayCarbMode === "低碳日"
+                      ? "bg-emerald-600 text-white"
+                      : "bg-[#111111] text-white"
+                  }`}
+                >
+                  {selectedDayCarbMode}
+                </span>
+                <span className="text-xs font-bold text-[#6E6E73] truncate tabular-nums">
+                  {selectedCarbTarget.caloriesGoal} kcal • 本週{" "}
+                  {weeklyCounts.high}高/{weeklyCounts.medium}中/
+                  {weeklyCounts.low}低
+                </span>
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowWeeklyCarbEditor((v) => !v)}
-                className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[#111111]"
+                className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#111111]"
               >
                 <SlidersHorizontal className="h-3 w-3 text-[#FF5500]" />
-                {showWeeklyCarbEditor ? "完成" : "設定本週"}
+                {showWeeklyCarbEditor ? "完成" : "週設定"}
               </button>
             </div>
 
-            {/* Compact Weekly Summary Line */}
-            <div className="pt-2.5 border-t border-border-subtle flex items-center justify-between text-[11px]">
-              <span className="text-[#6E6E73]">本週碳循環配比（設定一次自動套用）</span>
-              <span className="font-bold text-[#111111] tabular-nums">
-                {weeklyCounts.high}高 / {weeklyCounts.medium}中 /{" "}
-                {weeklyCounts.low}低
-              </span>
-            </div>
-
-            {/* Collapsible Weekly Carb Cycling Planner */}
             {showWeeklyCarbEditor && (
-              <div className="pt-3 border-t border-border-subtle space-y-3.5">
-                {/* Quick Presets */}
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-bold text-[#6E6E73]">
-                    一鍵套用常用週配比
-                  </p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {WEEKLY_PRESETS.map((p) => {
-                      const isSelected =
-                        weeklyCounts.high === p.high &&
-                        weeklyCounts.low === p.low;
-                      return (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => setWeeklyCarbCounts(p.high, p.low)}
-                          className={`rounded-2xl p-2.5 text-center transition-colors ${
-                            isSelected
-                              ? "bg-[#111111] text-white"
-                              : "bg-white text-[#111111]"
+              <div className="pt-3 border-t border-border-subtle space-y-3">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {WEEKLY_PRESETS.map((p) => {
+                    const isSelected =
+                      weeklyCounts.high === p.high &&
+                      weeklyCounts.low === p.low;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => setWeeklyCarbCounts(p.high, p.low)}
+                        className={`rounded-2xl py-2 px-1 text-center ${
+                          isSelected
+                            ? "bg-[#111111] text-white"
+                            : "bg-white text-[#111111]"
+                        }`}
+                      >
+                        <p className="text-xs font-bold">{p.label}</p>
+                        <p
+                          className={`text-[10px] ${
+                            isSelected ? "text-white/75" : "text-[#6E6E73]"
                           }`}
                         >
-                          <p className="text-xs font-bold">{p.label}</p>
-                          <p
-                            className={`text-[10px] mt-0.5 ${
-                              isSelected ? "text-white/75" : "text-[#6E6E73]"
-                            }`}
-                          >
-                            {p.note}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          {p.note}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Custom Weekly Day Counters */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-2xl bg-white p-3 space-y-2">
-                    <p className="text-[11px] font-bold text-[#FF5500]">
-                      本週高碳天數
-                    </p>
-                    <div className="flex items-center justify-between">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl bg-white px-3 py-2.5 flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#FF5500]">高碳</span>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleAdjustHighDays(-1)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F6F6F7] text-[#111111]"
+                        className="h-6 w-6 rounded-full bg-[#F6F6F7] flex items-center justify-center"
                       >
-                        <Minus className="h-3.5 w-3.5" />
+                        <Minus className="h-3 w-3" />
                       </button>
-                      <span className="text-base font-bold text-[#111111] tabular-nums">
-                        {weeklyCounts.high} 天
+                      <span className="text-xs font-bold tabular-nums w-6 text-center">
+                        {weeklyCounts.high}天
                       </span>
                       <button
                         type="button"
                         onClick={() => handleAdjustHighDays(1)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F6F6F7] text-[#111111]"
+                        className="h-6 w-6 rounded-full bg-[#F6F6F7] flex items-center justify-center"
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Plus className="h-3 w-3" />
                       </button>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-white p-3 space-y-2">
-                    <p className="text-[11px] font-bold text-emerald-600">
-                      本週低碳天數
-                    </p>
-                    <div className="flex items-center justify-between">
+                  <div className="rounded-2xl bg-white px-3 py-2.5 flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-600">低碳</span>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleAdjustLowDays(-1)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F6F6F7] text-[#111111]"
+                        className="h-6 w-6 rounded-full bg-[#F6F6F7] flex items-center justify-center"
                       >
-                        <Minus className="h-3.5 w-3.5" />
+                        <Minus className="h-3 w-3" />
                       </button>
-                      <span className="text-base font-bold text-[#111111] tabular-nums">
-                        {weeklyCounts.low} 天
+                      <span className="text-xs font-bold tabular-nums w-6 text-center">
+                        {weeklyCounts.low}天
                       </span>
                       <button
                         type="button"
                         onClick={() => handleAdjustLowDays(1)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F6F6F7] text-[#111111]"
+                        className="h-6 w-6 rounded-full bg-[#F6F6F7] flex items-center justify-center"
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Plus className="h-3 w-3" />
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Per-day tap to fine-tune */}
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-bold text-[#6E6E73]">
-                    點擊星期幾可微調單日高／中／低碳（其餘自動為中碳 {weeklyCounts.medium} 天）
-                  </p>
-                  <div className="grid grid-cols-7 gap-1">
-                    {WEEK_DAY_KEYS.map((dk) => {
-                      const mode = weeklyPlan[dk];
-                      return (
-                        <button
-                          key={dk}
-                          type="button"
-                          onClick={() =>
-                            setDayCarbOverride(dk, cycleNextCarb(mode))
-                          }
-                          className="rounded-xl bg-white py-2 px-0.5 flex flex-col items-center gap-1"
+                <div className="grid grid-cols-7 gap-1">
+                  {WEEK_DAY_KEYS.map((dk) => {
+                    const mode = weeklyPlan[dk];
+                    return (
+                      <button
+                        key={dk}
+                        type="button"
+                        onClick={() =>
+                          setDayCarbOverride(dk, cycleNextCarb(mode))
+                        }
+                        className="rounded-xl bg-white py-1.5 flex flex-col items-center gap-1"
+                      >
+                        <span className="text-[10px] font-bold text-[#6E6E73]">
+                          {dk.replace("週", "")}
+                        </span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${carbBadgeClass(
+                            mode,
+                            false
+                          )}`}
                         >
-                          <span className="text-[10px] font-bold text-[#6E6E73]">
-                            {dk.replace("週", "")}
-                          </span>
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${carbBadgeClass(
-                              mode,
-                              false
-                            )}`}
-                          >
-                            {mode.replace("碳日", "")}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          {mode.replace("碳日", "")}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
           </section>
 
-          {/* Booked OMO Sessions */}
+          {/* Booked OMO Session (Compact 1-row) */}
           {bookedSessions.length > 0 && (
-            <section className="space-y-2.5">
-              <h2 className="text-sm font-bold text-[#111111]">
-                已預約教練課程
-              </h2>
-              <div className="space-y-2">
-                {bookedSessions.map((ses) => (
-                  <div
-                    key={ses.id}
-                    className="keep-dark-card rounded-2xl bg-[#111111] text-white p-4 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#FF5500]">
-                        {ses.startTime} • {ses.coachName} 教練
-                      </p>
-                      <p className="text-sm font-bold truncate mt-0.5 text-white">
-                        {ses.courseTitle}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/session/${ses.id}`}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white text-[#111111] px-3.5 py-1.5 text-xs font-bold"
-                    >
-                      <Video className="h-3.5 w-3.5 text-[#FF5500]" />
-                      教室
-                    </Link>
+            <div className="space-y-2">
+              {bookedSessions.map((ses) => (
+                <div
+                  key={ses.id}
+                  className="keep-dark-card rounded-2xl bg-[#111111] text-white px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-[#FF5500]">
+                      已預約 • {ses.startTime} • {ses.coachName}
+                    </p>
+                    <p className="text-xs font-bold truncate mt-0.5 text-white">
+                      {ses.courseTitle}
+                    </p>
                   </div>
-                ))}
-              </div>
-            </section>
+                  <Link
+                    href={`/session/${ses.id}`}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white text-[#111111] px-3 py-1.5 text-xs font-bold"
+                  >
+                    <Video className="h-3.5 w-3.5 text-[#FF5500]" />
+                    教室
+                  </Link>
+                </div>
+              ))}
+            </div>
           )}
 
-          {/* Custom Workout Log */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-[#111111]">
-              {selectedDayKey} 自主訓練紀錄
-            </h2>
+          {/* Day's Workouts + Super Simple 2-Step Picker */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#111111]">
+                {selectedDayKey}訓練清單
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowWorkoutPicker((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#111111] text-white px-3 py-1.5 text-xs font-bold"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#FF5500]" />
+                {showWorkoutPicker ? "收合" : "新增訓練"}
+              </button>
+            </div>
 
+            {/* 2-Step Cascading Quick Picker: 1. 運動類型 → 2. 對應細項 */}
+            {showWorkoutPicker && (
+              <div className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
+                {/* Step 1: Category */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-[#6E6E73]">
+                    1. 選擇項目類型
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {WORKOUT_CATALOG.map((c) => {
+                      const active = selectedCategory === c.category;
+                      return (
+                        <button
+                          key={c.category}
+                          type="button"
+                          onClick={() => handleSelectCategory(c.category)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                            active
+                              ? "bg-[#111111] text-white"
+                              : "bg-white text-[#111111]"
+                          }`}
+                        >
+                          {c.category}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Step 2: Sub-items linked to Step 1 */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-[#6E6E73]">
+                    2. 選擇「{selectedCategory}」細項
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeCategoryGroup.items.map((item) => {
+                      const active = selectedSubItem === item;
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setSelectedSubItem(item)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                            active
+                              ? "bg-[#FF5500] text-white"
+                              : "bg-white text-[#111111]"
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Optional quick time + note */}
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={workoutTime}
+                    onChange={(e) => setWorkoutTime(e.target.value)}
+                    placeholder="時間"
+                    className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#111111]"
+                  />
+                  <input
+                    type="text"
+                    value={customNote}
+                    onChange={(e) => setCustomNote(e.target.value)}
+                    placeholder="備註（選填，如 4組×12下）"
+                    className="col-span-2 rounded-xl bg-white px-3 py-2 text-xs text-[#111111]"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmAddWorkout}
+                  className="w-full py-3 rounded-full bg-[#111111] text-white text-xs font-bold"
+                >
+                  加入 {selectedDayKey}：{selectedCategory}・{selectedSubItem}
+                </button>
+              </div>
+            )}
+
+            {/* Existing day workouts */}
             {dayWorkouts.length === 0 ? (
               <div className="rounded-2xl bg-[#F6F6F7] p-4 text-center text-xs text-[#6E6E73]">
-                {selectedDayKey} 尚未安排自主訓練，下方可立即新增
+                尚未安排項目，點右上「＋ 新增訓練」快速選擇
               </div>
             ) : (
               <div className="space-y-2">
                 {dayWorkouts.map((w) => (
                   <div
                     key={w.id}
-                    className="rounded-2xl bg-[#F6F6F7] p-3.5 flex items-center justify-between gap-2"
+                    className="rounded-2xl bg-[#F6F6F7] px-3.5 py-3 flex items-center justify-between gap-2"
                   >
                     <button
                       type="button"
@@ -643,7 +747,7 @@ export default function SchedulePage() {
                         >
                           {w.title}
                         </p>
-                        <p className="text-[11px] text-[#6E6E73] mt-0.5">
+                        <p className="text-[11px] text-[#6E6E73]">
                           {w.time} • {w.detail}
                         </p>
                       </div>
@@ -652,7 +756,7 @@ export default function SchedulePage() {
                       type="button"
                       onClick={() => removeScheduleWorkout(w.id)}
                       aria-label="刪除訓練紀錄"
-                      className="p-1.5 text-[#6E6E73] hover:text-red-500"
+                      className="p-1 text-[#6E6E73] hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -660,59 +764,18 @@ export default function SchedulePage() {
                 ))}
               </div>
             )}
-
-            <form
-              onSubmit={handleAddWorkout}
-              className="rounded-2xl bg-[#F6F6F7] p-3.5 space-y-2.5"
-            >
-              <p className="text-xs font-bold text-[#111111]">
-                新增訓練項目（{selectedDayKey}）
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  value={workoutTime}
-                  onChange={(e) => setWorkoutTime(e.target.value)}
-                  placeholder="時間"
-                  className="rounded-xl bg-white px-3 py-2 text-xs text-[#111111]"
-                />
-                <input
-                  type="text"
-                  value={workoutTitle}
-                  onChange={(e) => setWorkoutTitle(e.target.value)}
-                  placeholder="動作（例：深蹲 4×12）"
-                  className="col-span-2 rounded-xl bg-white px-3 py-2 text-xs text-[#111111]"
-                />
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={workoutDetail}
-                  onChange={(e) => setWorkoutDetail(e.target.value)}
-                  placeholder="重量或備註（例：40kg • 休 90 秒）"
-                  className="flex-1 rounded-xl bg-white px-3 py-2 text-xs text-[#111111]"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#111111] text-white px-4 py-2 text-xs font-bold shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  新增
-                </button>
-              </div>
-            </form>
           </section>
         </div>
       )}
 
       {/* ==================== TAB 2: 飲食・喝水 ==================== */}
       {activeTab === "DIET" && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-[#111111]">
-                  {selectedDayKey}飲食與營養（{selectedDayCarbMode}）
+                  {selectedDayKey}飲食（{selectedDayCarbMode}）
                 </h2>
                 <p className="text-xs text-[#6E6E73] mt-0.5 tabular-nums">
                   {nutrition.totalCalories} / {selectedCarbTarget.caloriesGoal}{" "}
@@ -776,7 +839,7 @@ export default function SchedulePage() {
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[#111111] inline-flex items-center gap-1.5">
                 <Droplets className="h-4 w-4 text-[#FF5500]" />
-                今日喝水紀錄
+                今日喝水
               </h2>
               <span className="text-xs font-bold text-[#FF5500] tabular-nums">
                 {todayHabit.waterIntakeMl} / {todayHabit.waterGoalMl} ml
@@ -810,7 +873,7 @@ export default function SchedulePage() {
 
       {/* ==================== TAB 3: 睡眠・體重・身高圍度・經期 ==================== */}
       {activeTab === "BODY" && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <form onSubmit={handleSaveBodyMetrics} className="space-y-4">
             <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
               <h2 className="text-sm font-bold text-[#111111] inline-flex items-center gap-1.5">
@@ -819,7 +882,7 @@ export default function SchedulePage() {
               </h2>
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <label className="space-y-1">
-                  <span className="text-[#6E6E73]">睡眠時數 (小時)</span>
+                  <span className="text-[#6E6E73]">睡眠 (小時)</span>
                   <input
                     type="number"
                     step="0.5"
@@ -829,7 +892,7 @@ export default function SchedulePage() {
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[#6E6E73]">睡眠品質</span>
+                  <span className="text-[#6E6E73]">品質</span>
                   <select
                     value={sleepQuality}
                     onChange={(e) =>
@@ -847,7 +910,7 @@ export default function SchedulePage() {
                 </label>
                 <label className="space-y-1">
                   <span className="text-[#6E6E73] inline-flex items-center gap-1">
-                    <HeartPulse className="h-3 w-3 text-[#FF5500]" /> 心率 (BPM)
+                    <HeartPulse className="h-3 w-3 text-[#FF5500]" /> 心率
                   </span>
                   <input
                     type="number"
@@ -858,7 +921,7 @@ export default function SchedulePage() {
                 </label>
                 <label className="space-y-1">
                   <span className="text-[#6E6E73] inline-flex items-center gap-1">
-                    <Footprints className="h-3 w-3" /> 今日步數
+                    <Footprints className="h-3 w-3" /> 步數
                   </span>
                   <input
                     type="number"
@@ -873,7 +936,7 @@ export default function SchedulePage() {
             <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
               <h2 className="text-sm font-bold text-[#111111] inline-flex items-center gap-1.5">
                 <Scale className="h-4 w-4 text-[#FF5500]" />
-                體重、身高與身體圍度
+                體重、身高與圍度
               </h2>
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <label className="space-y-1">
@@ -910,7 +973,7 @@ export default function SchedulePage() {
               <div className="pt-2 border-t border-border-subtle">
                 <p className="text-xs font-bold text-[#6E6E73] mb-2 inline-flex items-center gap-1">
                   <Ruler className="h-3.5 w-3.5 text-[#FF5500]" />
-                  圍度追蹤 (cm)
+                  圍度 (cm)
                 </p>
                 <div className="grid grid-cols-4 gap-2 text-xs">
                   <label className="space-y-1">
@@ -960,17 +1023,15 @@ export default function SchedulePage() {
                 type="submit"
                 className="w-full py-3 rounded-full bg-[#111111] text-white text-xs font-bold"
               >
-                儲存身體與睡眠紀錄
+                儲存紀錄
               </button>
             </section>
           </form>
 
-          {/* Menstrual Cycle Tracker */}
+          {/* Menstrual Cycle */}
           <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#111111]">
-                經期與生理週期紀錄
-              </h2>
+              <h2 className="text-sm font-bold text-[#111111]">經期紀錄</h2>
               <button
                 type="button"
                 onClick={() =>
@@ -984,11 +1045,11 @@ export default function SchedulePage() {
                     : "bg-white text-[#6E6E73]"
                 }`}
               >
-                {schedulePlanner.periodEnabled ? "已開啟" : "點此開啟"}
+                {schedulePlanner.periodEnabled ? "已開啟" : "開啟"}
               </button>
             </div>
 
-            {schedulePlanner.periodEnabled ? (
+            {schedulePlanner.periodEnabled && (
               <div className="space-y-2.5">
                 <div className="grid grid-cols-4 gap-1.5">
                   {PERIOD_PHASES.map((item) => {
@@ -1003,7 +1064,7 @@ export default function SchedulePage() {
                             periodNote: item.tip,
                           })
                         }
-                        className={`rounded-xl py-2 text-xs font-bold transition-colors ${
+                        className={`rounded-xl py-2 text-xs font-bold ${
                           active
                             ? "bg-[#FF5500] text-white"
                             : "bg-white text-[#111111]"
@@ -1014,17 +1075,10 @@ export default function SchedulePage() {
                     );
                   })}
                 </div>
-                <p className="text-xs text-[#52525B] leading-relaxed rounded-2xl bg-white p-3">
-                  <strong className="text-[#111111]">
-                    {schedulePlanner.periodPhase}建議：
-                  </strong>
+                <p className="text-xs text-[#52525B] rounded-2xl bg-white p-3">
                   {schedulePlanner.periodNote}
                 </p>
               </div>
-            ) : (
-              <p className="text-xs text-[#6E6E73]">
-                可依個人需求自由開啟，記錄生理週期並取得對應的運動強度調整建議。
-              </p>
             )}
           </section>
         </div>

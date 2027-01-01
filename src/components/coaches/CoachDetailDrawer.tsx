@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { calculateRevenueSplit } from "@/data/mockSeed";
+import { getCoachCoverImage } from "@/lib/coachVisuals";
 import { Badge, Button } from "@/components/ui";
 import { formatTokens } from "@/lib/utils";
 import type { CoachProfile } from "@/types/yunji";
@@ -143,17 +144,19 @@ export function CoachDetailDrawer({ coach, onClose }: CoachDetailDrawerProps) {
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E4E4E7] shrink-0" />
 
-        {/* Header */}
+        {/* Header with Real Coach Photo */}
         <div className="flex items-start justify-between gap-3 mb-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="relative shrink-0">
-              <div
-                className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${coach.avatarGradient} font-display text-base font-extrabold text-text-inverse`}
-              >
-                {coach.avatarInitials}
-              </div>
+            <div className="relative shrink-0 h-16 w-16 rounded-2xl overflow-hidden bg-[#18181B]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={getCoachCoverImage(coach).src}
+                alt={getCoachCoverImage(coach).alt}
+                style={{ objectPosition: getCoachCoverImage(coach).objectPosition }}
+                className="h-full w-full object-cover"
+              />
               {coach.isOnlineNow && (
-                <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-emerald-400 border-2 border-bg-secondary" />
+                <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full bg-emerald-400 border-2 border-white" />
               )}
             </div>
             <div className="min-w-0">

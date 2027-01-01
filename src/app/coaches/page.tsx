@@ -6,6 +6,7 @@ import { LocateFixed, MapPin, Search, SlidersHorizontal, X } from "lucide-react"
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { COURSE_CATEGORIES } from "@/data/mockSeed";
 import { evaluateProximityArea } from "@/lib/geo";
+import { getCoachCoverImage } from "@/lib/coachVisuals";
 import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import { CoachDetailDrawer } from "@/components/coaches/CoachDetailDrawer";
 import type {
@@ -237,53 +238,94 @@ function CoachesContent() {
             const displayPrice = isVip
               ? Math.round(coach.hourlyTokens * 0.85)
               : coach.hourlyTokens;
+            const cover = getCoachCoverImage(coach);
 
             return (
               <button
                 key={coach.id}
                 type="button"
                 onClick={() => setSelectedCoach(coach)}
-                className="w-full rounded-3xl bg-[#F6F6F7] p-4 text-left space-y-2.5 hover:opacity-95 active:scale-[0.99] transition-all"
+                className="keep-dark-card group relative w-full h-44 rounded-3xl overflow-hidden text-left active:scale-[0.99] transition-transform"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h2 className="text-base font-bold text-[#111111] truncate">
-                      {coach.name}
-                    </h2>
-                    <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-[#FF5500]/15 text-[#FF5500]">
-                      {coach.tierLabel}
+                {/* Full-bleed Coach Portrait seamlessly merged into the card */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={cover.src}
+                  alt={cover.alt}
+                  style={{ objectPosition: cover.objectPosition }}
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                {/* Smooth Editorial Gradient Scrim */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(15,15,18,0.22) 0%, rgba(15,15,18,0.42) 45%, rgba(15,15,18,0.92) 100%)",
+                  }}
+                />
+
+                {/* Card Content Overlaid Cleanly */}
+                <div className="relative z-10 h-full p-4 flex flex-col justify-between text-white">
+                  {/* Top Row: Tier + Online + OMO */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FF5500] text-white">
+                        {coach.tierLabel}
+                      </span>
+                      {coach.isRealRegistered && (
+                        <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#111111]">
+                          真人進駐
+                        </span>
+                      )}
+                      {coach.isOnlineNow && (
+                        <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/45 backdrop-blur-xs text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          在線
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-black/40 backdrop-blur-xs text-white/95">
+                      {omoLabel(coach.mode)}
                     </span>
-                    {coach.isRealRegistered && (
-                      <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#111111] text-white">
-                        真人進駐
-                      </span>
-                    )}
                   </div>
-                  <span className="text-xs font-bold text-[#6E6E73] shrink-0">
-                    {omoLabel(coach.mode)}
-                  </span>
-                </div>
 
-                <p className="text-xs text-[#6E6E73] truncate">{coach.title}</p>
+                  {/* Bottom Info fused cleanly with photo */}
+                  <div className="space-y-2">
+                    <div>
+                      <div className="flex items-baseline gap-2">
+                        <h2 className="text-lg font-bold text-white tracking-tight">
+                          {coach.name}
+                        </h2>
+                        <span className="text-xs font-semibold text-white/75">
+                          {coach.englishName}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/80 truncate mt-0.5">
+                        {coach.title}
+                      </p>
+                    </div>
 
-                <div className="flex items-center justify-between text-xs pt-2 border-t border-border-subtle">
-                  <span className="text-[#6E6E73] truncate">
-                    {proximity.isNearby
-                      ? proximity.proximityLabel
-                      : coach.districtLabel}{" "}
-                    • ★ {coach.rating.toFixed(1)} •{" "}
-                    <strong className="text-[#111111] tabular-nums">
-                      {displayPrice} 幣
-                    </strong>
-                    {isVip && (
-                      <span className="ml-1 text-[#FF5500] font-bold">
-                        VIP 85折
+                    <div className="flex items-center justify-between text-xs pt-2 border-t border-white/15">
+                      <span className="text-white/80 truncate">
+                        {proximity.isNearby
+                          ? proximity.proximityLabel
+                          : coach.districtLabel}{" "}
+                        • ★ {coach.rating.toFixed(1)} •{" "}
+                        <strong className="text-white tabular-nums">
+                          {displayPrice} 幣
+                        </strong>
+                        {isVip && (
+                          <span className="ml-1 text-[#F5C563] font-bold">
+                            VIP 85折
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <span className="font-bold text-[#FF5500] shrink-0">
-                    詳情 →
-                  </span>
+                      <span className="font-bold text-[#FF5500] shrink-0">
+                        詳情 →
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </button>
             );

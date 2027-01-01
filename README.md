@@ -69,6 +69,13 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.14.2 — 2027-01-01｜日程表再精簡與兩段式訓練快選 ＋ 教練全幅形象照融合卡片
+- **日程表精簡化與兩段式訓練項目快選（[`src/app/schedule/page.tsx`](src/app/schedule/page.tsx)）**：
+  - 精簡標題、節日條與週碳循環摘要列，減少多餘說明文字讓視覺更清爽。
+  - 新增 **兩段式連動快選「新增訓練」**：先選大類（`健身`／`跳舞`／`有氧`／`瑜珈`／`普拉提斯`／`功能訓練`），立即切換對應細項（例如 `健身 → 練腿／練胸／練背／練肩／手臂／核心腹肌`、`跳舞 → Locking／Hip-Hop／K-Pop／Popping／Jazz Funk`），一鍵加入當天日程。
+- **教練卡片全幅照片無縫融合（[`src/app/coaches/page.tsx`](src/app/coaches/page.tsx)、[`src/components/coaches/CoachDetailDrawer.tsx`](src/components/coaches/CoachDetailDrawer.tsx)、[`src/lib/coachVisuals.ts`](src/lib/coachVisuals.ts)）**：
+  - 保留原有俐落卡片格式，將 `/public/coaches/*.jpg` 專屬教練形象照以全幅漸層遮罩無縫融入卡片底層，學員在列表與預約詳情抽屜都能清楚辨識所選教練。
+
 ### v0.14.1 — 2027-01-01｜日程表升級為「每週一次碳循環設定」＋ 台灣／國際特別節日自動標註
 - **每週碳循環自動排程（[`src/lib/taiwanHolidays.ts`](src/lib/taiwanHolidays.ts)、[`src/app/schedule/page.tsx`](src/app/schedule/page.tsx)、[`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts)）**：
   - 改為**每週設定一次**（無需每天重設）：提供常用週配比快捷鈕（經典減脂 `2高/2中/3低`、進階燃脂 `2高/0中/5低`、增肌平衡 `3高/2中/2低`），並支援自訂本週高碳天數／低碳天數（其餘自動為中碳日）與點擊單日微調。
