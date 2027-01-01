@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export async function GET() {
   const integrations = {
-    supabase: Boolean(
-      process.env.NEXT_PUBLIC_SUPABASE_URL &&
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    ),
+    supabase: isSupabaseConfigured(),
+    gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
     prisma: Boolean(process.env.DATABASE_URL),
     ecpay: Boolean(
       process.env.ECPAY_MERCHANT_ID &&
@@ -18,12 +17,15 @@ export async function GET() {
         process.env.LIVEKIT_API_SECRET &&
         process.env.NEXT_PUBLIC_LIVEKIT_URL
     ),
+    line: Boolean(
+      process.env.LINE_CHANNEL_ACCESS_TOKEN && process.env.LINE_CHANNEL_SECRET
+    ),
   };
 
   return NextResponse.json({
     ok: true,
     service: "yunji-app-api",
-    version: "0.2.0",
+    version: "0.15.0",
     mode: integrations.prisma || integrations.supabase ? "live" : "mock",
     timestamp: new Date().toISOString(),
     integrations,

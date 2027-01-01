@@ -69,6 +69,17 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.15.0 — 2027-01-01｜封測上線全雲端同步（Supabase Migration 003：日程表／每日習慣／小紅書筆記跨裝置同步 ＋ LINE 綁定欄位預留）
+- **Supabase Migration 003（[`supabase/migrations/003_closed_beta_cloud_sync.sql`](supabase/migrations/003_closed_beta_cloud_sync.sql)）**：
+  - 於正式專案 `yunji-app` 建立 5 張全新雲端資料表並全面啟用 **Row-Level Security (RLS)** 與索引，通過 Supabase Security Advisors 零 RLS 漏洞驗證：
+    - `public.user_schedule_states`：每位會員專屬的週碳循環排程、自主訓練清單、睡眠、身高圍度與經期週期（嚴格限本人讀寫）。
+    - `public.daily_habit_logs`：依日期儲存每日 AI 餐食紀錄、喝水、心率與步數（嚴格限本人讀寫）。
+    - `public.community_notes`、`public.community_note_likes`、`public.community_note_comments`：小紅書風格社群筆記、按讚與留言（公開可讀、本人寫入刪除，實現 **A 手機發文、B 手機即時看見**）。
+  - 於 `public.profiles` 新增 `line_user_id` 唯一欄位，預留 **LINE 官方帳號／LINE Login 綁定與推播通知**整合。
+- **前後端全雲端雙向同步（[`src/lib/supabaseCloudSync.ts`](src/lib/supabaseCloudSync.ts)、[`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts)、[`src/app/api/health/route.ts`](src/app/api/health/route.ts)）**：
+  - 登入或重新載入時自動從 Supabase 拉取個人日程表、今日餐食／喝水／心率步數與社群筆記，所有異動皆即時同步寫回雲端（未登入示範帳號亦優雅保留本機體驗）。
+  - 修正 `/api/health` 整合狀態檢查，完整回報 Supabase、Gemini AI 與 LINE 串接狀態。
+
 ### v0.14.3 — 2027-01-01｜移除全站頂部 Logo 欄、全面拉大留白間距與減法排版、VIP 改為 9 折、商城／教練統一顯示代幣餘額
 - **移除每頁頂部品牌 Logo 欄（[`src/components/layout/TopHeader.tsx`](src/components/layout/TopHeader.tsx)、[`src/components/layout/MobileShell.tsx`](src/components/layout/MobileShell.tsx)）**：
   - 學員模式完全移除頂部「雲集 YUNJI」標題列，改以寬鬆原生 App 上緣留白開場（`pt-6 pb-8`），視覺更純粹沉浸。

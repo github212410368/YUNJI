@@ -41,6 +41,16 @@ import {
   isSupabaseConfigured,
   mapCoachProfileToRow,
 } from "@/lib/supabase";
+import {
+  addNoteCommentInSupabase,
+  loadCommunityNotesFromSupabase,
+  loadScheduleFromSupabase,
+  loadTodayHabitFromSupabase,
+  publishCommunityNoteToSupabase,
+  syncScheduleToSupabase,
+  syncTodayHabitToSupabase,
+  toggleNoteLikeInSupabase,
+} from "@/lib/supabaseCloudSync";
 import type {
   AppRoleMode,
   AuthAccount,
@@ -639,6 +649,24 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       // Fetch real cloud-registered coaches & learners from Supabase PostgreSQL via /api/directory
       void get().refreshCloudDirectory();
 
+      // Fetch real cloud Xiaohongshu community notes from Supabase (A phone posts -> B phone sees!)
+      void loadCommunityNotesFromSupabase().then((cloud) => {
+        if (!cloud) return;
+        set((state) => {
+          const mergedMap = new Map<string, XiaohongshuNote>();
+          for (const cn of cloud.notes) mergedMap.set(cn.id, cn);
+          for (const sn of SEED_XIAOHONGSHU_NOTES) {
+            if (!mergedMap.has(sn.id)) mergedMap.set(sn.id, sn);
+          }
+          return {
+            communityNotes: Array.from(mergedMap.values()),
+            likedNoteIds: Array.from(
+              new Set([...state.likedNoteIds, ...cloud.likedNoteIds])
+            ),
+          };
+        });
+      });
+
       // Also check active Supabase Auth session (enables true cross-device persistence!)
       const sb = getSupabaseBrowserClient();
       if (sb) {
@@ -752,6 +780,44 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
                 state.user.dailyWaterGoalMl,
             },
           }));
+
+          // Hydrate user's personal cloud schedule & today's habits from Supabase
+          const [cloudSchedule, cloudHabit] = await Promise.all([
+            loadScheduleFromSupabase(),
+            loadTodayHabitFromSupabase(),
+          ]);
+          const todayKey = getDayKeyFromDate(new Date());
+          set((state) => {
+            const nextSchedule = cloudSchedule
+              ? {
+                  ...state.schedulePlanner,
+                  ...cloudSchedule,
+                  selectedDayKey: todayKey,
+                  weeklyCarbPlan: {
+                    ...state.schedulePlanner.weeklyCarbPlan,
+                    ...(cloudSchedule.weeklyCarbPlan || {}),
+                  },
+                  measurements: {
+                    ...state.schedulePlanner.measurements,
+                    ...(cloudSchedule.measurements || {}),
+                  },
+                }
+              : state.schedulePlanner;
+            const todayCarb =
+              nextSchedule.weeklyCarbPlan[todayKey] || nextSchedule.carbCycle;
+            return {
+              schedulePlanner: {
+                ...nextSchedule,
+                carbCycle: todayCarb,
+              },
+              todayHabit: cloudHabit
+                ? {
+                    ...state.todayHabit,
+                    ...cloudHabit,
+                  }
+                : state.todayHabit,
+            };
+          });
         });
       }
     } catch {
@@ -961,6 +1027,54 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         });
 
         void get().refreshCloudDirectory();
+        void Promise.all([
+          loadScheduleFromSupabase(),
+          loadTodayHabitFromSupabase(),
+          loadCommunityNotesFromSupabase(),
+        ]).then(([cloudSchedule, cloudHabit, cloudNotes]) => {
+          const todayKey = getDayKeyFromDate(new Date());
+          set((curr) => {
+            const nextSchedule = cloudSchedule
+              ? {
+                  ...curr.schedulePlanner,
+                  ...cloudSchedule,
+                  selectedDayKey: todayKey,
+                  weeklyCarbPlan: {
+                    ...curr.schedulePlanner.weeklyCarbPlan,
+                    ...(cloudSchedule.weeklyCarbPlan || {}),
+                  },
+                  measurements: {
+                    ...curr.schedulePlanner.measurements,
+                    ...(cloudSchedule.measurements || {}),
+                  },
+                }
+              : curr.schedulePlanner;
+            const todayCarb =
+              nextSchedule.weeklyCarbPlan[todayKey] || nextSchedule.carbCycle;
+            const mergedNotes = cloudNotes
+              ? (() => {
+                  const map = new Map<string, XiaohongshuNote>();
+                  for (const n of cloudNotes.notes) map.set(n.id, n);
+                  for (const sn of SEED_XIAOHONGSHU_NOTES) {
+                    if (!map.has(sn.id)) map.set(sn.id, sn);
+                  }
+                  return Array.from(map.values());
+                })()
+              : curr.communityNotes;
+            return {
+              schedulePlanner: { ...nextSchedule, carbCycle: todayCarb },
+              todayHabit: cloudHabit
+                ? { ...curr.todayHabit, ...cloudHabit }
+                : curr.todayHabit,
+              communityNotes: mergedNotes,
+              likedNoteIds: cloudNotes
+                ? Array.from(
+                    new Set([...curr.likedNoteIds, ...cloudNotes.likedNoteIds])
+                  )
+                : curr.likedNoteIds,
+            };
+          });
+        });
         get().showToast(
           `歡迎回來，${resolvedName}！（已同步雲端帳號）`,
           "lime"
@@ -1684,6 +1798,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         "info"
       );
     }
+    void syncTodayHabitToSupabase(get().todayHabit);
   },
 
   logMealCalorie: (meal) => {
@@ -1698,6 +1813,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         mealLogs: [entry, ...state.todayHabit.mealLogs],
       },
     }));
+    void syncTodayHabitToSupabase(get().todayHabit);
     get().showToast(
       `已記錄「${meal.mealName}」(${meal.calories} kcal)`,
       "lime"
@@ -2512,6 +2628,10 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       `本週碳循環已更新：${counts.high}高 / ${counts.medium}中 / ${counts.low}低（今日為${todayMode}）`,
       "lime"
     );
+    void syncScheduleToSupabase(get().schedulePlanner);
+    void syncProfileFieldsToSupabase({
+      daily_calorie_goal: todayTargets.caloriesGoal,
+    });
   },
 
   setDayCarbOverride: (dayKey, mode) => {
@@ -2543,6 +2663,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       };
     });
     get().showToast(`${dayKey}已調整為「${mode}」`, "lime");
+    void syncScheduleToSupabase(get().schedulePlanner);
   },
 
   updateHealthSnapshot: ({ heartRateBpm, dailySteps }) => {
@@ -2553,6 +2674,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         dailySteps: dailySteps ?? state.todayHabit.dailySteps,
       },
     }));
+    void syncTodayHabitToSupabase(get().todayHabit);
     get().showToast("已更新今日心率與步數紀錄", "lime");
   },
 
@@ -2593,6 +2715,14 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       };
     });
     get().showToast("已儲存睡眠、體重與身高圍度紀錄", "lime");
+    void syncScheduleToSupabase(get().schedulePlanner);
+    void syncTodayHabitToSupabase(get().todayHabit);
+    const bm = get().user.bodyMetrics;
+    void syncProfileFieldsToSupabase({
+      height_cm: bm.heightCm,
+      weight_kg: bm.weightKg,
+      body_fat_percent: bm.bodyFatPercent,
+    });
   },
 
   updatePeriodTracker: (input) => {
@@ -2609,6 +2739,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
       return { schedulePlanner: next };
     });
+    void syncScheduleToSupabase(get().schedulePlanner);
     get().showToast("已更新生理週期紀錄", "info");
   },
 
@@ -2635,6 +2766,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
       return { schedulePlanner: next };
     });
+    void syncScheduleToSupabase(get().schedulePlanner);
     get().showToast("已新增訓練項目至日程表", "lime");
   },
 
@@ -2651,6 +2783,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
       return { schedulePlanner: next };
     });
+    void syncScheduleToSupabase(get().schedulePlanner);
   },
 
   removeScheduleWorkout: (id) => {
@@ -2664,6 +2797,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
       return { schedulePlanner: next };
     });
+    void syncScheduleToSupabase(get().schedulePlanner);
   },
 
   // ==========================================================================
@@ -2702,10 +2836,12 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       communityNotes: nextNotes,
       likedNoteIds: [...state.likedNoteIds, newNote.id],
     });
-    get().showToast("筆記已成功發布到社群！", "lime");
+    void publishCommunityNoteToSupabase(newNote);
+    get().showToast("筆記已成功發布到社群（已同步雲端）！", "lime");
   },
 
   toggleLikeNote: (noteId) => {
+    const wasLiked = get().likedNoteIds.includes(noteId);
     set((state) => {
       const liked = state.likedNoteIds.includes(noteId);
       const nextNotes = state.communityNotes.map((n) =>
@@ -2720,6 +2856,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           : [...state.likedNoteIds, noteId],
       };
     });
+    void toggleNoteLikeInSupabase(noteId, !wasLiked);
   },
 
   toggleSaveNote: (noteId) => {
@@ -2755,6 +2892,12 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           : n
       ),
     }));
+    void addNoteCommentInSupabase(
+      noteId,
+      user.name,
+      user.avatarInitials,
+      trimmed
+    );
     get().showToast("留言已送出", "lime");
   },
 
