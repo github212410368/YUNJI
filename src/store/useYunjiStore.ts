@@ -296,6 +296,9 @@ interface YunjiStoreState {
   }>;
   sendLoginEmailOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
   resendSignupOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  loginWithOAuthProvider: (
+    provider: "google" | "facebook"
+  ) => Promise<{ ok: boolean; error?: string }>;
   verifyEmailOtp: (input: {
     email: string;
     token: string;
@@ -1508,6 +1511,35 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       return { ok: false, error: `重寄認證信失敗：${error.message}` };
     }
     get().showToast(`已重新寄送認證連結至 ${cleanEmail}`, "lime");
+    return { ok: true };
+  },
+
+  loginWithOAuthProvider: async (provider) => {
+    const sb = getSupabaseBrowserClient();
+    if (!sb) {
+      return { ok: false, error: "尚未連接雲端驗證服務。" };
+    }
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/auth/callback`
+        : undefined;
+    const { error } = await sb.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo,
+      },
+    });
+    if (error) {
+      const lower = error.message.toLowerCase();
+      const label = provider === "google" ? "Google" : "Facebook";
+      if (lower.includes("not enabled") || lower.includes("unsupported provider")) {
+        return {
+          ok: false,
+          error: `${label} 登入尚待管理員於 Supabase 後台填入 App Key 啟用，您可先使用 LINE 或信箱登入。`,
+        };
+      }
+      return { ok: false, error: `${label} 登入啟動失敗：${error.message}` };
+    }
     return { ok: true };
   },
 

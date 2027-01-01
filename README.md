@@ -17,7 +17,7 @@
 
 | 模組 | 路由 | 功能亮點 |
 | --- | --- | --- |
-| **登入／註冊／登出** | `/login` | 極簡純白登入與註冊頁、支援 **英數混合圖形驗證碼（真人防機器人驗證）** ＋ **Supabase Auth 信箱認證連結（Confirm email address 註冊認證＋信箱認證連結免密碼登入＋點擊連結自動回站登入）**、註冊選擇身分（學員／教練）與台灣 368 行政區 |
+| **登入／註冊／登出** | `/login`, `/auth/callback` | 極簡純白登入與註冊頁、支援 **LINE ＋ Facebook ＋ Google 一鍵社群登入**、**英數混合圖形驗證碼** ＋ **Supabase Auth 信箱認證連結**、註冊選擇身分（學員／教練）與台灣 368 行政區；內建 `/privacy` 與 `/terms` 條款頁 |
 | **探索首頁** | `/home` | Nike Training 極簡風格（首頁零充值元素）、醒目純淨「日程表」入口、今日剩餘熱量環＋AI 拍照記餐主按鈕、輕量心率／步數／喝水列、OMO 混合預約大卡、點擊區塊展開完整詳情 |
 | **全能日程表** | `/schedule` | 週一～週日切換、碳循環排程（高／中／低碳日自動聯動每日熱量與碳水目標）、已預約 OMO 課程與自主訓練紀錄、飲食與喝水、睡眠時數品質、體重／身高／腰臀胸臂圍度追蹤、選用經期週期紀錄與強度建議 |
 | **AI 拍照記熱量** | 全站入口 & `/api/ai/analyze-food` | 相機拍照／相簿選圖、前端 Canvas 自動壓縮（長邊 ≤ 1024px / JPEG 0.8）、**Google Gemini (`gemini-2.5-flash`，保留 `GEMINI_VISION_MODEL` 覆寫)** 繁體中文台灣飲食辨識、有 Key 失敗即回饋錯誤不靜默降級、支援勾選刪單品與 `0.5x–2x` 份量倍率即時重算入帳 |
@@ -68,6 +68,15 @@
 ## 更新日誌（Changelog）
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
+
+### v0.16.0 — 2027-01-01｜多元社群一鍵登入（LINE ＋ Facebook ＋ Google OAuth 串接 ＋ 隱私權政策與服務條款頁）
+- **LINE Login OAuth 2.0 完整後端串接（[`src/app/api/auth/line/route.ts`](src/app/api/auth/line/route.ts)、[`src/app/api/auth/line/callback/route.ts`](src/app/api/auth/line/callback/route.ts)）**：
+  - 採用 CSRF `state` Cookie 驗證、LINE Authorization Code 交換與 Profile 讀取；通過驗證後透過 Supabase Admin API 自動建立／查找用戶、綁定 `profiles.line_user_id`，並簽發一次性認證憑證導回 `/auth/callback` 自動完成雲端登入。
+  - 已於 Vercel 寫入 `LINE_CHANNEL_ID` 與加密 `LINE_CHANNEL_SECRET`（`sensitive`），並完成 LINE Developers 後台開啟 Web app 與設定 Callback URL。
+- **Facebook ＋ Google 一鍵登入與統一認證中繼頁（[`src/app/auth/callback/page.tsx`](src/app/auth/callback/page.tsx)、[`src/app/login/page.tsx`](src/app/login/page.tsx)、[`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts)）**：
+  - 登入頁新增極簡 **LINE 官方綠按鈕**與 **Facebook／Google** 並列快捷按鈕；支援 Supabase 原生 `signInWithOAuth` 與 `/auth/callback` 統一處理 `token_hash`、`code` 與 Hash 回跳，若 Facebook／Google 尚未於 Supabase 填入 App Key 亦提供友善繁體中文提示。
+- **合規法務頁面（[`src/app/privacy/page.tsx`](src/app/privacy/page.tsx)、[`src/app/terms/page.tsx`](src/app/terms/page.tsx)、[`src/components/layout/MobileShell.tsx`](src/components/layout/MobileShell.tsx)）**：
+  - 新增免登入公開可讀之「隱私權政策」與「服務條款」頁，供 LINE Developers 與 Meta for Developers 審核填入。
 
 ### v0.15.2 — 2027-01-01｜註冊與登入流程對齊「信箱認證連結」體驗（點擊認證信連結自動回站登入）
 - **登入／註冊引導頁升級（[`src/app/login/page.tsx`](src/app/login/page.tsx)）**：

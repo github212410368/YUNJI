@@ -29,6 +29,10 @@ export function MobileShell({ children }: MobileShellProps) {
   const themePreference = useYunjiStore((s) => s.themePreference);
 
   const isLoginRoute = pathname === "/login";
+  const isAuthCallbackRoute = pathname?.startsWith("/auth/");
+  const isPublicLegalRoute = pathname === "/privacy" || pathname === "/terms";
+  const isPublicRoute =
+    isLoginRoute || isAuthCallbackRoute || isPublicLegalRoute;
   const isImmersiveSession = pathname?.startsWith("/session/");
   const isAdminRoute = pathname?.startsWith("/admin");
 
@@ -49,19 +53,19 @@ export function MobileShell({ children }: MobileShellProps) {
   useEffect(() => {
     if (!authHydrated) return;
 
-    if (!currentAccount && !isLoginRoute) {
+    if (!currentAccount && !isPublicRoute) {
       router.replace("/login");
     } else if (currentAccount && isLoginRoute) {
       router.replace(appRoleMode === "COACH" ? "/coach" : "/home");
     }
-  }, [authHydrated, currentAccount, isLoginRoute, appRoleMode, router]);
+  }, [authHydrated, currentAccount, isLoginRoute, isPublicRoute, appRoleMode, router]);
 
-  const hideChrome = isLoginRoute || isImmersiveSession || isAdminRoute;
+  const hideChrome = isPublicRoute || isImmersiveSession || isAdminRoute;
 
   const isRedirecting =
-    !authHydrated ||
-    (!currentAccount && !isLoginRoute) ||
-    (Boolean(currentAccount) && isLoginRoute);
+    (!authHydrated && !isPublicLegalRoute && !isAuthCallbackRoute) ||
+    (authHydrated && !currentAccount && !isPublicRoute) ||
+    (authHydrated && Boolean(currentAccount) && isLoginRoute);
 
   return (
     <div className="desktop-stage-bg min-h-[100dvh] w-full flex items-center justify-center sm:py-5 sm:px-6">
@@ -87,7 +91,7 @@ export function MobileShell({ children }: MobileShellProps) {
             className={
               isImmersiveSession
                 ? "flex-1 flex flex-col overflow-hidden"
-                : isLoginRoute
+                : isPublicRoute
                 ? "flex-1 overflow-y-auto overflow-x-hidden no-scrollbar bg-white"
                 : "flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-5 pt-6 pb-8 bg-white"
             }

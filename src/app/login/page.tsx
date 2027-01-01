@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -27,18 +28,86 @@ import type { AppRoleMode, FitnessGoal } from "@/types/yunji";
 
 type AuthView = "LOGIN_PASSWORD" | "LOGIN_LINK" | "REGISTER" | "CHECK_EMAIL_LINK";
 
-export default function LoginPage() {
+function LineIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current shrink-0" aria-hidden="true">
+      <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" />
+    </svg>
+  );
+}
+
+function FacebookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#1877F2"
+        d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"
+      />
+    </svg>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
+function mapAuthErrorCode(code: string, lineName?: string | null): string {
+  switch (code) {
+    case "line_cancelled":
+      return "您已取消 LINE 登入授權。";
+    case "line_state_invalid":
+      return "LINE 登入安全驗證已逾期，請重新點擊「使用 LINE 帳號登入」。";
+    case "line_not_configured":
+      return "尚未設定 LINE 登入頻道參數，請先使用信箱登入。";
+    case "line_missing_service_key":
+      return `LINE 身分驗證已成功${lineName ? `（嗨 ${lineName}）` : ""}！請管理員於 Vercel 補上 SUPABASE_SERVICE_ROLE_KEY 後即可自動同步雲端帳號登入。`;
+    case "line_token_failed":
+    case "line_profile_failed":
+      return "LINE 授權回傳失敗，請確認 LINE Developers 的 Callback URL 設定後再試。";
+    case "line_supabase_failed":
+    case "line_session_failed":
+      return "LINE 帳號同步至雲端資料庫失敗，請稍後再試。";
+    default:
+      return "第三方登入未完成，請重試或改用信箱登入。";
+  }
+}
+
+function LoginPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const loginWithAccount = useYunjiStore((s) => s.loginWithAccount);
   const registerAccount = useYunjiStore((s) => s.registerAccount);
   const sendLoginEmailOtp = useYunjiStore((s) => s.sendLoginEmailOtp);
   const resendSignupOtp = useYunjiStore((s) => s.resendSignupOtp);
+  const loginWithOAuthProvider = useYunjiStore((s) => s.loginWithOAuthProvider);
 
   const [view, setView] = useState<AuthView>("LOGIN_PASSWORD");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<
+    "line" | "google" | "facebook" | null
+  >(null);
 
   // Graphic Alphanumeric Captcha (英數混合真人驗證)
   const [captchaCode, setCaptchaCode] = useState<string>("K7P9M");
@@ -62,10 +131,14 @@ export default function LoginPage() {
   const [regGoal, setRegGoal] = useState<FitnessGoal>("減脂");
   const [regDistrictId, setRegDistrictId] = useState<string>("ntpc_tamsui");
 
-  // Generate fresh client-side captcha on mount
+  // Generate fresh client-side captcha on mount & read any OAuth redirect error
   useEffect(() => {
     setCaptchaCode(generateCaptchaCode(5));
-  }, []);
+    const authErr = searchParams.get("auth_error");
+    if (authErr) {
+      setErrorMsg(mapAuthErrorCode(authErr, searchParams.get("line_name")));
+    }
+  }, [searchParams]);
 
   // Countdown timer for resending confirmation email
   useEffect(() => {
@@ -88,6 +161,32 @@ export default function LoginPage() {
       return false;
     }
     return true;
+  };
+
+  // Social Login Handlers
+  const handleLineLogin = () => {
+    if (socialLoading || isSubmitting) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setSocialLoading("line");
+    window.location.href = "/api/auth/line";
+  };
+
+  const handleOAuthLogin = async (provider: "google" | "facebook") => {
+    if (socialLoading || isSubmitting) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setSocialLoading(provider);
+    try {
+      const res = await loginWithOAuthProvider(provider);
+      if (!res.ok) {
+        setErrorMsg(res.error || "第三方登入啟動失敗。");
+        setSocialLoading(null);
+      }
+    } catch {
+      setErrorMsg("第三方登入連線失敗，請稍後再試。");
+      setSocialLoading(null);
+    }
   };
 
   // 1) Password Login (requires Graphic Alphanumeric Captcha)
@@ -213,7 +312,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-full flex flex-col justify-center px-6 py-8 bg-white">
       {/* Clean Minimalist Title */}
-      <div className="mb-8 space-y-1.5">
+      <div className="mb-7 space-y-1.5">
         <p className="text-xs font-bold tracking-widest text-[#FF5500]">
           YUNJI CLUB
         </p>
@@ -235,15 +334,72 @@ export default function LoginPage() {
 
       {/* Error / Info Alerts */}
       {errorMsg && (
-        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#991B1B]">
+        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#991B1B] leading-relaxed">
           <AlertCircle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
       {infoMsg && (
-        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#F6F6F7] px-4 py-3 text-xs font-semibold text-[#111111]">
+        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#F6F6F7] px-4 py-3 text-xs font-semibold text-[#111111] leading-relaxed">
           <ShieldCheck className="h-4 w-4 text-[#FF5500] shrink-0 mt-0.5" />
           <span>{infoMsg}</span>
+        </div>
+      )}
+
+      {/* ==================== QUICK SOCIAL ONE-TAP LOGIN ==================== */}
+      {view !== "CHECK_EMAIL_LINK" && (
+        <div className="mb-6 space-y-2.5">
+          <button
+            type="button"
+            disabled={socialLoading !== null || isSubmitting}
+            onClick={handleLineLogin}
+            className="w-full h-11 rounded-full bg-[#06C755] text-white text-xs font-bold flex items-center justify-center gap-2 hover:brightness-95 active:scale-[0.99] transition-all disabled:opacity-60"
+          >
+            {socialLoading === "line" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LineIcon />
+            )}
+            使用 LINE 帳號快速登入
+          </button>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={socialLoading !== null || isSubmitting}
+              onClick={() => handleOAuthLogin("facebook")}
+              className="h-11 rounded-full bg-[#F6F6F7] text-[#111111] text-xs font-bold flex items-center justify-center gap-2 hover:bg-[#ECECEE] active:scale-[0.99] transition-all disabled:opacity-60"
+            >
+              {socialLoading === "facebook" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FacebookIcon />
+              )}
+              Facebook
+            </button>
+
+            <button
+              type="button"
+              disabled={socialLoading !== null || isSubmitting}
+              onClick={() => handleOAuthLogin("google")}
+              className="h-11 rounded-full bg-[#F6F6F7] text-[#111111] text-xs font-bold flex items-center justify-center gap-2 hover:bg-[#ECECEE] active:scale-[0.99] transition-all disabled:opacity-60"
+            >
+              {socialLoading === "google" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <GoogleIcon />
+              )}
+              Google
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 pt-2">
+            <div className="h-px flex-1 bg-black/10" />
+            <span className="text-[11px] font-semibold text-[#6E6E73]">
+              或使用電子郵件
+            </span>
+            <div className="h-px flex-1 bg-black/10" />
+          </div>
         </div>
       )}
 
@@ -346,7 +502,7 @@ export default function LoginPage() {
 
       {/* ==================== VIEW 2: LOGIN (PASSWORD / EMAIL LINK) ==================== */}
       {(view === "LOGIN_PASSWORD" || view === "LOGIN_LINK") && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Login Method Tabs */}
           <div className="flex gap-5 border-b border-border-subtle">
             <button
@@ -441,7 +597,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || socialLoading !== null}
               className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 mt-2"
             >
               {isSubmitting ? (
@@ -457,7 +613,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="pt-2 text-center">
+          <div className="pt-1 text-center">
             <button
               type="button"
               onClick={() => switchView("REGISTER")}
@@ -594,7 +750,7 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || socialLoading !== null}
             className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {isSubmitting ? (
@@ -618,6 +774,32 @@ export default function LoginPage() {
           </div>
         </form>
       )}
+
+      {/* Subtle Legal Footer */}
+      <p className="mt-7 text-center text-[11px] text-[#6E6E73]">
+        登入或註冊即表示同意{" "}
+        <Link href="/terms" className="underline hover:text-[#111111]">
+          服務條款
+        </Link>{" "}
+        與{" "}
+        <Link href="/privacy" className="underline hover:text-[#111111]">
+          隱私權政策
+        </Link>
+      </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-full flex items-center justify-center bg-white">
+          <Loader2 className="h-6 w-6 animate-spin text-[#FF5500]" />
+        </div>
+      }
+    >
+      <LoginPageInner />
+    </Suspense>
   );
 }
