@@ -69,6 +69,14 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.14.1 — 2027-01-01｜日程表升級為「每週一次碳循環設定」＋ 台灣／國際特別節日自動標註
+- **每週碳循環自動排程（[`src/lib/taiwanHolidays.ts`](src/lib/taiwanHolidays.ts)、[`src/app/schedule/page.tsx`](src/app/schedule/page.tsx)、[`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts)）**：
+  - 改為**每週設定一次**（無需每天重設）：提供常用週配比快捷鈕（經典減脂 `2高/2中/3低`、進階燃脂 `2高/0中/5低`、增肌平衡 `3高/2中/2低`），並支援自訂本週高碳天數／低碳天數（其餘自動為中碳日）與點擊單日微調。
+  - 日程表七日週曆與首頁會依本週設定自動標示每天為 `高碳日`／`中碳日`／`低碳日`，並自動聯動對應每日建議熱量與碳水。
+- **真實週曆切換 ＋ 台灣與國際特別節日標註**：
+  - 日程表新增 `上一週／本週／下一週` 真實日期切換，自動標註元旦、農曆除夕／春節／元宵、西洋情人節、228、清明節、母親節、端午節、父親節、七夕、中秋節、國慶日、萬聖節、感恩節、冬至、平安夜、聖誕節與跨年夜。
+  - 遇到特別節日時於週曆與當日橫幅自動標示節日名稱、提供專屬飲食／運動提醒，聚餐型節日亦支援一鍵「聚餐日・設高碳」。
+
 ### v0.14.0 — 2027-01-01｜全站框架 1:1 全面替換為 `yunji_ntc_keep_template` 極簡運動範本系統
 - **統一外框與導覽系統（[`src/components/layout/MobileShell.tsx`](src/components/layout/MobileShell.tsx)、[`src/components/layout/TopHeader.tsx`](src/components/layout/TopHeader.tsx)、[`src/components/layout/BottomNav.tsx`](src/components/layout/BottomNav.tsx)、[`src/app/globals.css`](src/app/globals.css)）**：
   - 全面對齊 `yunji_ntc_keep_template` 的留白比例（396px 精緻框架、`px-5 py-4` 內距）、純文字「雲集 YUNJI」極簡頂部（移除雜訊方塊圖示與多餘側欄）、去框線柔和灰卡（`#F6F6F7` / 夜間 `#16161A`）與純淨底部五分頁導覽列。

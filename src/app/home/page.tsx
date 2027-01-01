@@ -21,6 +21,10 @@ import {
   getTimeGreetingContext,
   type TimeGreetingContext,
 } from "@/lib/timeGreeting";
+import {
+  getDayKeyFromDate,
+  getHolidayForDate,
+} from "@/lib/taiwanHolidays";
 import { ProgressBar } from "@/components/ui";
 
 export default function HomePage() {
@@ -74,6 +78,10 @@ export default function HomePage() {
 
   const heartRateBpm = todayHabit.heartRateBpm ?? 74;
   const dailySteps = todayHabit.dailySteps ?? 6840;
+  const todayHoliday = useMemo(() => getHolidayForDate(new Date()), []);
+  const todayDayKey = useMemo(() => getDayKeyFromDate(new Date()), []);
+  const todayCarbMode =
+    schedulePlanner.weeklyCarbPlan?.[todayDayKey] || schedulePlanner.carbCycle;
 
   const handleOpenHealthSheet = () => {
     setBpmInput(String(heartRateBpm));
@@ -109,8 +117,14 @@ export default function HomePage() {
       <section className="flex items-end justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-[#6E6E73]">
-            {timeCtx.greeting} • {schedulePlanner.carbCycle} • 體重{" "}
-            {user.bodyMetrics.weightKg}kg
+            {timeCtx.greeting}
+            {todayHoliday ? (
+              <span className="text-[#FF5500] font-bold">
+                {" "}
+                • {todayHoliday.name}
+              </span>
+            ) : null}{" "}
+            • {todayCarbMode} • 體重 {user.bodyMetrics.weightKg}kg
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-[#111111] mt-0.5">
             今天吃對、練準
@@ -360,7 +374,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold text-[#FF5500]">
-                  {schedulePlanner.carbCycle}目標
+                  {todayCarbMode}目標
                 </p>
                 <h3 className="text-lg font-bold text-[#111111]">
                   今日營養與餐食明細

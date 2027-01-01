@@ -48,8 +48,19 @@ export const TAIWAN_PUBLIC_SPORT_EVENTS: TaiwanSportEvent[] = [
 ];
 
 export const SEED_SCHEDULE_PLANNER: SchedulePlannerState = {
-  selectedDayKey: "週三",
+  selectedDayKey: "週五",
   carbCycle: "中碳日",
+  weeklyHighCarbDays: 2,
+  weeklyLowCarbDays: 3,
+  weeklyCarbPlan: {
+    週一: "中碳日",
+    週二: "低碳日",
+    週三: "高碳日",
+    週四: "低碳日",
+    週五: "中碳日",
+    週六: "高碳日",
+    週日: "低碳日",
+  },
   sleepHours: 7.5,
   sleepQuality: "良好",
   measurements: {

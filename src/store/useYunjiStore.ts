@@ -23,6 +23,13 @@ import {
   SEED_SCHEDULE_PLANNER,
   SEED_XIAOHONGSHU_NOTES,
 } from "@/data/taiwanEvents";
+import {
+  buildWeeklyCarbSchedule,
+  countWeeklyCarbModes,
+  getCarbModeTargets,
+  getDayKeyFromDate,
+  type DayKey,
+} from "@/lib/taiwanHolidays";
 import { isAdminEmail } from "@/lib/admin";
 import { getDistrictById, mapCoordsToNearestDistrict } from "@/lib/geo";
 import {
@@ -368,6 +375,8 @@ interface YunjiStoreState {
   // --- Full Schedule Planner & Lightweight Health (HR / Steps) ---
   setScheduleDayKey: (dayKey: string) => void;
   setCarbCycleMode: (mode: CarbCycleMode) => void;
+  setWeeklyCarbCounts: (highDays: number, lowDays: number) => void;
+  setDayCarbOverride: (dayKey: DayKey, mode: CarbCycleMode) => void;
   updateHealthSnapshot: (input: {
     heartRateBpm?: number;
     dailySteps?: number;
@@ -499,21 +508,46 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
 
       try {
+        const todayKey = getDayKeyFromDate(new Date());
         const rawSchedule = window.localStorage.getItem(LS_SCHEDULE_KEY);
         if (rawSchedule) {
           const parsedSchedule = JSON.parse(
             rawSchedule
           ) as Partial<SchedulePlannerState>;
-          set((s) => ({
-            schedulePlanner: {
-              ...s.schedulePlanner,
-              ...parsedSchedule,
-              measurements: {
-                ...s.schedulePlanner.measurements,
-                ...(parsedSchedule.measurements || {}),
+          set((s) => {
+            const mergedPlan = {
+              ...s.schedulePlanner.weeklyCarbPlan,
+              ...(parsedSchedule.weeklyCarbPlan || {}),
+            };
+            const counts = countWeeklyCarbModes(mergedPlan);
+            const todayCarb = mergedPlan[todayKey] || "中碳日";
+            return {
+              schedulePlanner: {
+                ...s.schedulePlanner,
+                ...parsedSchedule,
+                selectedDayKey: todayKey,
+                weeklyCarbPlan: mergedPlan,
+                weeklyHighCarbDays: counts.high,
+                weeklyLowCarbDays: counts.low,
+                carbCycle: todayCarb,
+                measurements: {
+                  ...s.schedulePlanner.measurements,
+                  ...(parsedSchedule.measurements || {}),
+                },
               },
-            },
-          }));
+            };
+          });
+        } else {
+          set((s) => {
+            const todayCarb = s.schedulePlanner.weeklyCarbPlan[todayKey] || "中碳日";
+            return {
+              schedulePlanner: {
+                ...s.schedulePlanner,
+                selectedDayKey: todayKey,
+                carbCycle: todayCarb,
+              },
+            };
+          });
         }
         const rawNotes = window.localStorage.getItem(LS_NOTES_KEY);
         if (rawNotes) {
@@ -2442,10 +2476,27 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
   },
 
   setCarbCycleMode: (mode) => {
-    const goalKcal =
-      mode === "高碳日" ? 2150 : mode === "低碳日" ? 1550 : 1850;
+    const todayKey = getDayKeyFromDate(new Date());
+    const state = get();
+    const targetDay = (state.schedulePlanner.selectedDayKey as DayKey) || todayKey;
+    state.setDayCarbOverride(targetDay, mode);
+  },
+
+  setWeeklyCarbCounts: (highDays, lowDays) => {
+    const nextPlan = buildWeeklyCarbSchedule(highDays, lowDays);
+    const counts = countWeeklyCarbModes(nextPlan);
+    const todayKey = getDayKeyFromDate(new Date());
+    const todayMode = nextPlan[todayKey];
+    const todayTargets = getCarbModeTargets(todayMode);
+
     set((state) => {
-      const next = { ...state.schedulePlanner, carbCycle: mode };
+      const next: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        weeklyCarbPlan: nextPlan,
+        weeklyHighCarbDays: counts.high,
+        weeklyLowCarbDays: counts.low,
+        carbCycle: todayMode,
+      };
       if (typeof window !== "undefined") {
         window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
       }
@@ -2453,14 +2504,45 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         schedulePlanner: next,
         user: {
           ...state.user,
-          dailyCalorieGoal: goalKcal,
+          dailyCalorieGoal: todayTargets.caloriesGoal,
         },
       };
     });
     get().showToast(
-      `已切換為「${mode}」，今日建議熱量已聯動為 ${goalKcal} kcal`,
+      `本週碳循環已更新：${counts.high}高 / ${counts.medium}中 / ${counts.low}低（今日為${todayMode}）`,
       "lime"
     );
+  },
+
+  setDayCarbOverride: (dayKey, mode) => {
+    const todayKey = getDayKeyFromDate(new Date());
+    set((state) => {
+      const nextPlan = {
+        ...state.schedulePlanner.weeklyCarbPlan,
+        [dayKey]: mode,
+      };
+      const counts = countWeeklyCarbModes(nextPlan);
+      const todayMode = nextPlan[todayKey];
+      const todayTargets = getCarbModeTargets(todayMode);
+      const next: SchedulePlannerState = {
+        ...state.schedulePlanner,
+        weeklyCarbPlan: nextPlan,
+        weeklyHighCarbDays: counts.high,
+        weeklyLowCarbDays: counts.low,
+        carbCycle: todayMode,
+      };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(LS_SCHEDULE_KEY, JSON.stringify(next));
+      }
+      return {
+        schedulePlanner: next,
+        user: {
+          ...state.user,
+          dailyCalorieGoal: todayTargets.caloriesGoal,
+        },
+      };
+    });
+    get().showToast(`${dayKey}已調整為「${mode}」`, "lime");
   },
 
   updateHealthSnapshot: ({ heartRateBpm, dailySteps }) => {

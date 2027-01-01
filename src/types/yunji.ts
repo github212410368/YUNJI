@@ -373,6 +373,11 @@ export interface HabitLog {
 export type CarbCycleMode = "高碳日" | "中碳日" | "低碳日";
 export type PeriodPhase = "經期中" | "濾泡期" | "排卵期" | "黃體期";
 
+export type WeeklyCarbSchedule = Record<
+  "週一" | "週二" | "週三" | "週四" | "週五" | "週六" | "週日",
+  CarbCycleMode
+>;
+
 export interface BodyMeasurements {
   waistCm: number;
   hipCm: number;
@@ -391,7 +396,14 @@ export interface ScheduleWorkoutEntry {
 
 export interface SchedulePlannerState {
   selectedDayKey: string;
+  /** 舊版相容欄位：永遠與今日所屬週碳循環同步 */
   carbCycle: CarbCycleMode;
+  /** 每週一次設定的碳循環排程（週一～週日） */
+  weeklyCarbPlan: WeeklyCarbSchedule;
+  /** 本週高碳日天數 */
+  weeklyHighCarbDays: number;
+  /** 本週低碳日天數 */
+  weeklyLowCarbDays: number;
   sleepHours: number;
   sleepQuality: "極佳" | "良好" | "普通" | "偏累";
   measurements: BodyMeasurements;
