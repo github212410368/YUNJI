@@ -17,7 +17,7 @@
 
 | 模組 | 路由 | 功能亮點 |
 | --- | --- | --- |
-| **登入／註冊／登出** | `/login` | 極簡純白登入與註冊頁、支援 **英數混合圖形驗證碼（真人防機器人驗證）** ＋ **Supabase Auth 信箱 6 位數 OTP 驗證碼（註冊驗證＋免密碼信箱驗證碼登入＋60 秒重發倒數）**、註冊選擇身分（學員／教練）與台灣 368 行政區 |
+| **登入／註冊／登出** | `/login` | 極簡純白登入與註冊頁、支援 **英數混合圖形驗證碼（真人防機器人驗證）** ＋ **Supabase Auth 信箱認證連結（Confirm email address 註冊認證＋信箱認證連結免密碼登入＋點擊連結自動回站登入）**、註冊選擇身分（學員／教練）與台灣 368 行政區 |
 | **探索首頁** | `/home` | Nike Training 極簡風格（首頁零充值元素）、醒目純淨「日程表」入口、今日剩餘熱量環＋AI 拍照記餐主按鈕、輕量心率／步數／喝水列、OMO 混合預約大卡、點擊區塊展開完整詳情 |
 | **全能日程表** | `/schedule` | 週一～週日切換、碳循環排程（高／中／低碳日自動聯動每日熱量與碳水目標）、已預約 OMO 課程與自主訓練紀錄、飲食與喝水、睡眠時數品質、體重／身高／腰臀胸臂圍度追蹤、選用經期週期紀錄與強度建議 |
 | **AI 拍照記熱量** | 全站入口 & `/api/ai/analyze-food` | 相機拍照／相簿選圖、前端 Canvas 自動壓縮（長邊 ≤ 1024px / JPEG 0.8）、**Google Gemini (`gemini-2.5-flash`，保留 `GEMINI_VISION_MODEL` 覆寫)** 繁體中文台灣飲食辨識、有 Key 失敗即回饋錯誤不靜默降級、支援勾選刪單品與 `0.5x–2x` 份量倍率即時重算入帳 |
@@ -68,6 +68,13 @@
 ## 更新日誌（Changelog）
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
+
+### v0.15.2 — 2027-01-01｜註冊與登入流程對齊「信箱認證連結」體驗（點擊認證信連結自動回站登入）
+- **登入／註冊引導頁升級（[`src/app/login/page.tsx`](src/app/login/page.tsx)）**：
+  - 保留英數混合圖形驗證碼（防機器人驗證），將原本要求輸入 6 位數驗證碼的畫面改為清楚的 **「請至信箱點擊認證連結」** 3 步驟引導頁，明確告知用戶系統寄送的是 `Confirm email address` 認證連結信，不需輸入驗證碼、點擊連結即可開通帳號。
+  - 登入頁分頁同步調整為「密碼登入」與「信箱認證連結登入」，並支援 60 秒重寄倒數。
+- **認證連結回跳自動登入（[`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts)）**：
+  - `signUp`、`signInWithOtp`、`resend` 全面附帶 `emailRedirectTo` 指向目前站台 `/login`，並在 `hydrateAuth` 加入 `supabase.auth.onAuthStateChange("SIGNED_IN")` 監聽：用戶點擊信箱認證連結回到網站時自動載入雲端帳號並跳轉首頁；同時移除未認證帳號繞過驗證的舊本機 fallback。
 
 ### v0.15.1 — 2027-01-01｜登入與註冊雙重真人驗證（圖形英數混合驗證碼 ＋ Supabase 信箱 6 位數 OTP 驗證碼）
 - **英數混合圖形驗證碼（[`src/components/auth/AlphanumericCaptcha.tsx`](src/components/auth/AlphanumericCaptcha.tsx)）**：

@@ -680,50 +680,73 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         });
       });
 
-      // Also check active Supabase Auth session (enables true cross-device persistence!)
+      // Also check active Supabase Auth session & listen for email confirmation link redirects!
       const sb = getSupabaseBrowserClient();
       if (sb) {
-        void sb.auth.getSession().then(async ({ data }) => {
-          const authUser = data.session?.user;
-          if (!authUser) return;
-
+        const hydrateSupabaseAuthUser = async (
+          authUser: {
+            id: string;
+            email?: string;
+            user_metadata?: Record<string, unknown>;
+          },
+          fromAuthEvent = false
+        ) => {
           const { data: profileRow } = await sb
             .from("profiles")
             .select("*")
             .eq("id", authUser.id)
             .maybeSingle();
 
-          if (!profileRow) return;
+          const meta = (authUser.user_metadata || {}) as Record<string, string>;
+          const resolvedEmail = profileRow?.email || authUser.email || "";
           const resolvedRole: AppRoleMode =
             savedRole === "USER" || savedRole === "COACH"
               ? savedRole
-              : profileRow.default_role === "COACH"
+              : profileRow?.default_role === "COACH" ||
+                  meta.default_role === "COACH"
                 ? "COACH"
                 : "USER";
           const resolvedDistrict = getDistrictById(
-            profileRow.district_id || "ntpc_tamsui"
+            profileRow?.district_id || meta.district_id || "ntpc_tamsui"
           );
+          const resolvedName =
+            profileRow?.name ||
+            meta.name ||
+            resolvedEmail.split("@")[0] ||
+            "會員";
 
           const resolvedIsAdmin =
-            Boolean(profileRow.is_admin) ||
-            isAdminEmail(profileRow.email || authUser.email);
+            Boolean(profileRow?.is_admin) || isAdminEmail(resolvedEmail);
           const resolvedIsVerifiedCoach =
-            Boolean(profileRow.is_verified_coach) || resolvedIsAdmin;
+            Boolean(profileRow?.is_verified_coach) || resolvedIsAdmin;
 
           const cloudAccount: AuthAccount = {
             id: authUser.id,
-            name: profileRow.name || authUser.email?.split("@")[0] || "會員",
-            email: profileRow.email || authUser.email || "",
+            name: resolvedName,
+            email: resolvedEmail,
             password: "",
             defaultRole:
-              profileRow.default_role === "COACH" ? "COACH" : "USER",
-            primaryGoal: (profileRow.primary_goal as FitnessGoal) || "減脂",
+              profileRow?.default_role === "COACH" ||
+              meta.default_role === "COACH"
+                ? "COACH"
+                : "USER",
+            primaryGoal:
+              (profileRow?.primary_goal as FitnessGoal) ||
+              (meta.primary_goal as FitnessGoal) ||
+              "減脂",
             districtId: resolvedDistrict.id,
             districtLabel: resolvedDistrict.label,
             isAdmin: resolvedIsAdmin,
             isVerifiedCoach: resolvedIsVerifiedCoach,
-            createdAt: String(profileRow.created_at || "").slice(0, 10),
+            createdAt: String(
+              profileRow?.created_at || new Date().toISOString()
+            ).slice(0, 10),
           };
+
+          if (typeof window !== "undefined" && resolvedEmail) {
+            window.localStorage.setItem(LS_SESSION_KEY, resolvedEmail);
+            window.localStorage.setItem(LS_ROLE_KEY, resolvedRole);
+          }
 
           // Also fetch latest cloud coach application status
           const { data: appRow } = await sb
@@ -740,7 +763,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
             currentAccount: cloudAccount,
             appRoleMode: resolvedRole,
             tokenBalance:
-              typeof profileRow.token_balance === "number"
+              typeof profileRow?.token_balance === "number"
                 ? profileRow.token_balance
                 : state.tokenBalance,
             coachApplication: appRow
@@ -769,9 +792,9 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
               name: cloudAccount.name,
               email: cloudAccount.email,
               handle:
-                profileRow.handle || `@${cloudAccount.email.split("@")[0]}`,
+                profileRow?.handle || `@${cloudAccount.email.split("@")[0]}`,
               avatarInitials:
-                profileRow.avatar_initials ||
+                profileRow?.avatar_initials ||
                 buildInitialsFromName(cloudAccount.name),
               primaryGoal: cloudAccount.primaryGoal,
               districtId: resolvedDistrict.id,
@@ -779,20 +802,24 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
               isAdmin: resolvedIsAdmin,
               isVerifiedCoach: resolvedIsVerifiedCoach,
               tokenBalance:
-                typeof profileRow.token_balance === "number"
+                typeof profileRow?.token_balance === "number"
                   ? profileRow.token_balance
                   : state.user.tokenBalance,
               dailyCalorieGoal:
-                Number(profileRow.daily_calorie_goal) ||
+                Number(profileRow?.daily_calorie_goal) ||
                 state.user.dailyCalorieGoal,
               dailyProteinGoalG:
-                Number(profileRow.daily_protein_goal_g) ||
+                Number(profileRow?.daily_protein_goal_g) ||
                 state.user.dailyProteinGoalG,
               dailyWaterGoalMl:
-                Number(profileRow.daily_water_goal_ml) ||
+                Number(profileRow?.daily_water_goal_ml) ||
                 state.user.dailyWaterGoalMl,
             },
           }));
+
+          if (fromAuthEvent) {
+            get().showToast(`信箱認證成功！歡迎回來，${resolvedName}`, "lime");
+          }
 
           // Hydrate user's personal cloud schedule & today's habits from Supabase
           const [cloudSchedule, cloudHabit] = await Promise.all([
@@ -831,6 +858,22 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
                 : state.todayHabit,
             };
           });
+        };
+
+        void sb.auth.getSession().then(async ({ data }) => {
+          const authUser = data.session?.user;
+          if (!authUser) return;
+          await hydrateSupabaseAuthUser(authUser, false);
+        });
+
+        // Listen for email confirmation link / magic link callback completing on the page
+        sb.auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_IN" && session?.user) {
+            const curr = get().currentAccount;
+            if (!curr || curr.id !== session.user.id) {
+              void hydrateSupabaseAuthUser(session.user, true);
+            }
+          }
         });
       }
     } catch {
@@ -1097,51 +1140,16 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
 
       if (error) {
         const msg = error.message.toLowerCase();
-        // Check if this browser has a local pending-confirmation registration for this exact email+password
-        const localMatch = state.registeredAccounts.find(
-          (a) =>
-            a.email.toLowerCase() === normalizedEmail &&
-            a.password === password
-        );
-        if (localMatch && msg.includes("email not confirmed")) {
-          if (typeof window !== "undefined") {
-            window.localStorage.setItem(LS_SESSION_KEY, localMatch.email);
-            window.localStorage.setItem(LS_ROLE_KEY, localMatch.defaultRole);
-          }
-          const dist = getDistrictById(
-            localMatch.districtId || SEED_USER.districtId
-          );
-          set({
-            currentAccount: localMatch,
-            appRoleMode: localMatch.defaultRole,
-            user: {
-              ...state.user,
-              id: localMatch.id,
-              name: localMatch.name,
-              email: localMatch.email,
-              handle: `@${localMatch.email.split("@")[0]}`,
-              avatarInitials: buildInitialsFromName(localMatch.name),
-              primaryGoal: localMatch.primaryGoal,
-              districtId: dist.id,
-              districtLabel: dist.label,
-            },
-          });
-          get().showToast(
-            `已登入 ${localMatch.name}（若要在其他手機登入，請先至信箱點擊驗證連結）`,
-            "info"
-          );
-          return { ok: true, roleMode: localMatch.defaultRole };
-        }
-
         if (msg.includes("email not confirmed")) {
           return {
             ok: false,
-            error: "此帳號尚未完成信箱驗證，請先至你的電子郵件點擊確認連結後再登入。",
+            error:
+              "此帳號尚未完成信箱認證，請先開啟您的信箱點擊「Confirm email address」認證連結後再登入。",
           };
         }
         return {
           ok: false,
-          error: "帳號或密碼不正確，若你是新用戶請點擊下方「建立新帳號」完成註冊。",
+          error: "帳號或密碼不正確，若你是新用戶請點擊下方「立即註冊」建立帳號。",
         };
       }
     }
@@ -1224,11 +1232,16 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
 
     // 1) Real Supabase Cloud Sign-Up (triggers DB auto-insert into profiles + coach_directory / learner_directory!)
     const sb = getSupabaseBrowserClient();
+    const redirectUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login`
+        : undefined;
     if (sb) {
       const { data, error } = await sb.auth.signUp({
         email: cleanEmail,
         password,
         options: {
+          emailRedirectTo: redirectUrl,
           data: {
             name: cleanName,
             avatar_initials: initials,
@@ -1365,7 +1378,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       }
     }
 
-    // 若 Supabase 開啟信箱驗證（尚未取得 session），先停留在驗證碼步驟，驗證通過再登入！
+    // 若 Supabase 開啟信箱驗證（尚未取得 session），停留在信箱認證連結引導頁，點擊認證連結後即可正式登入！
     if (syncedToSupabase && needsEmailConfirm) {
       set({
         cloudStorageStatus: "supabase",
@@ -1375,7 +1388,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         coachApplication: nextCoachApplication,
       });
       get().showToast(
-        `驗證信已寄送至 ${cleanEmail}，請輸入信中 6 位數驗證碼完成開通`,
+        `認證連結已寄送至 ${cleanEmail}，請至信箱點擊連結完成開通`,
         "lime"
       );
       return {
@@ -1436,27 +1449,34 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
     if (!sb) {
       return { ok: false, error: "尚未連接雲端驗證服務。" };
     }
+    const redirectUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login`
+        : undefined;
     const { error } = await sb.auth.signInWithOtp({
       email: cleanEmail,
-      options: { shouldCreateUser: false },
+      options: {
+        shouldCreateUser: false,
+        emailRedirectTo: redirectUrl,
+      },
     });
     if (error) {
       const msg = error.message.toLowerCase();
       if (msg.includes("rate limit")) {
         return {
           ok: false,
-          error: "寄信頻率過高（Supabase 免費方案每小時有寄信上限），請稍後再試或改用密碼登入。",
+          error: "寄信頻率過高（每小時有寄信上限），請稍後再試或改用密碼登入。",
         };
       }
       if (msg.includes("signups not allowed") || msg.includes("not found")) {
         return {
           ok: false,
-          error: "找不到此 Email 帳號，請先切換到「建立新帳號」完成註冊。",
+          error: "找不到此 Email 帳號，請先點擊下方「立即註冊」建立帳號。",
         };
       }
-      return { ok: false, error: `寄送驗證碼失敗：${error.message}` };
+      return { ok: false, error: `寄送認證連結失敗：${error.message}` };
     }
-    get().showToast(`已寄送驗證碼至 ${cleanEmail}，請至信箱查收`, "lime");
+    get().showToast(`已寄送登入認證連結至 ${cleanEmail}，請至信箱點擊登入`, "lime");
     return { ok: true };
   },
 
@@ -1466,9 +1486,16 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
     if (!sb) {
       return { ok: false, error: "尚未連接雲端驗證服務。" };
     }
+    const redirectUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login`
+        : undefined;
     const { error } = await sb.auth.resend({
       type: "signup",
       email: cleanEmail,
+      options: {
+        emailRedirectTo: redirectUrl,
+      },
     });
     if (error) {
       const msg = error.message.toLowerCase();
@@ -1478,9 +1505,9 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           error: "重新寄送過於頻繁，請稍候 1 分鐘再試。",
         };
       }
-      return { ok: false, error: `重寄失敗：${error.message}` };
+      return { ok: false, error: `重寄認證信失敗：${error.message}` };
     }
-    get().showToast(`已重新寄送驗證碼至 ${cleanEmail}`, "lime");
+    get().showToast(`已重新寄送認證連結至 ${cleanEmail}`, "lime");
     return { ok: true };
   },
 

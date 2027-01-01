@@ -6,12 +6,13 @@ import {
   AlertCircle,
   ArrowLeft,
   Briefcase,
+  CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   Lock,
   Mail,
+  MailCheck,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -24,7 +25,7 @@ import {
 } from "@/components/auth/AlphanumericCaptcha";
 import type { AppRoleMode, FitnessGoal } from "@/types/yunji";
 
-type AuthView = "LOGIN_PASSWORD" | "LOGIN_OTP" | "REGISTER" | "VERIFY_EMAIL_OTP";
+type AuthView = "LOGIN_PASSWORD" | "LOGIN_LINK" | "REGISTER" | "CHECK_EMAIL_LINK";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,7 +33,6 @@ export default function LoginPage() {
   const registerAccount = useYunjiStore((s) => s.registerAccount);
   const sendLoginEmailOtp = useYunjiStore((s) => s.sendLoginEmailOtp);
   const resendSignupOtp = useYunjiStore((s) => s.resendSignupOtp);
-  const verifyEmailOtp = useYunjiStore((s) => s.verifyEmailOtp);
 
   const [view, setView] = useState<AuthView>("LOGIN_PASSWORD");
   const [showPassword, setShowPassword] = useState(false);
@@ -44,10 +44,9 @@ export default function LoginPage() {
   const [captchaCode, setCaptchaCode] = useState<string>("K7P9M");
   const [captchaInput, setCaptchaInput] = useState<string>("");
 
-  // Email 6-Digit OTP Verification State
-  const [otpTargetEmail, setOtpTargetEmail] = useState<string>("");
-  const [otpType, setOtpType] = useState<"signup" | "email">("signup");
-  const [otpCodeInput, setOtpCodeInput] = useState<string>("");
+  // Email Confirmation Link State
+  const [targetEmail, setTargetEmail] = useState<string>("");
+  const [linkPurpose, setLinkPurpose] = useState<"signup" | "login">("signup");
   const [resendCooldown, setResendCooldown] = useState<number>(0);
 
   // Login Form State
@@ -68,7 +67,7 @@ export default function LoginPage() {
     setCaptchaCode(generateCaptchaCode(5));
   }, []);
 
-  // Countdown timer for resending email OTP
+  // Countdown timer for resending confirmation email
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = window.setInterval(() => {
@@ -113,8 +112,8 @@ export default function LoginPage() {
     }
   };
 
-  // 2) Email OTP Login — Step 1 (requires Graphic Alphanumeric Captcha, then sends 6-digit email OTP)
-  const handleSendLoginOtp = async (e: React.FormEvent) => {
+  // 2) Passwordless Email Link Login (requires Graphic Alphanumeric Captcha)
+  const handleSendLoginLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setErrorMsg(null);
@@ -125,21 +124,20 @@ export default function LoginPage() {
     try {
       const res = await sendLoginEmailOtp(loginEmail);
       if (!res.ok) {
-        setErrorMsg(res.error || "寄送驗證碼失敗，請稍後再試。");
+        setErrorMsg(res.error || "寄送認證連結失敗，請稍後再試。");
         refreshCaptcha();
         return;
       }
-      setOtpTargetEmail(loginEmail.trim().toLowerCase());
-      setOtpType("email");
-      setOtpCodeInput("");
+      setTargetEmail(loginEmail.trim().toLowerCase());
+      setLinkPurpose("login");
       setResendCooldown(60);
-      setView("VERIFY_EMAIL_OTP");
+      setView("CHECK_EMAIL_LINK");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // 3) Registration — Step 1 (requires Graphic Alphanumeric Captcha, then sends 6-digit Email OTP if Confirm Email is ON)
+  // 3) Registration (requires Graphic Alphanumeric Captcha -> sends Email Confirmation Link)
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -170,11 +168,10 @@ export default function LoginPage() {
       }
 
       if (res.needsEmailVerification && res.email) {
-        setOtpTargetEmail(res.email);
-        setOtpType("signup");
-        setOtpCodeInput("");
+        setTargetEmail(res.email);
+        setLinkPurpose("signup");
         setResendCooldown(60);
-        setView("VERIFY_EMAIL_OTP");
+        setView("CHECK_EMAIL_LINK");
         return;
       }
 
@@ -184,46 +181,22 @@ export default function LoginPage() {
     }
   };
 
-  // 4) Verify 6-Digit Email OTP (for both Signup & OTP Login)
-  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSubmitting) return;
-    setErrorMsg(null);
-    setInfoMsg(null);
-
-    setIsSubmitting(true);
-    try {
-      const res = await verifyEmailOtp({
-        email: otpTargetEmail,
-        token: otpCodeInput,
-        type: otpType,
-      });
-      if (!res.ok) {
-        setErrorMsg(res.error || "信箱驗證碼錯誤或已過期。");
-        return;
-      }
-      router.replace(res.roleMode === "COACH" ? "/coach" : "/home");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // 5) Resend Email OTP
-  const handleResendOtp = async () => {
+  // 4) Resend Email Confirmation / Login Link
+  const handleResendLink = async () => {
     if (resendCooldown > 0 || isSubmitting) return;
     setErrorMsg(null);
     setInfoMsg(null);
     setIsSubmitting(true);
     try {
       const res =
-        otpType === "signup"
-          ? await resendSignupOtp(otpTargetEmail)
-          : await sendLoginEmailOtp(otpTargetEmail);
+        linkPurpose === "signup"
+          ? await resendSignupOtp(targetEmail)
+          : await sendLoginEmailOtp(targetEmail);
       if (!res.ok) {
-        setErrorMsg(res.error || "重寄失敗，請稍候再試。");
+        setErrorMsg(res.error || "重寄認證信失敗，請稍候再試。");
         return;
       }
-      setInfoMsg("已重新寄出驗證碼，請至信箱（或垃圾郵件匣）查收。");
+      setInfoMsg("已重新寄出認證連結信，請至信箱（或垃圾郵件匣）點擊確認。");
       setResendCooldown(60);
     } finally {
       setIsSubmitting(false);
@@ -247,15 +220,15 @@ export default function LoginPage() {
         <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
           {view === "REGISTER"
             ? "建立雲集帳號"
-            : view === "VERIFY_EMAIL_OTP"
-              ? "輸入信箱驗證碼"
+            : view === "CHECK_EMAIL_LINK"
+              ? "請至信箱點擊認證連結"
               : "歡迎回來"}
         </h1>
-        <p className="text-xs text-[#6E6E73]">
+        <p className="text-xs text-[#6E6E73] leading-relaxed">
           {view === "REGISTER"
-            ? "完成真人圖形驗證與信箱驗證即可開始使用"
-            : view === "VERIFY_EMAIL_OTP"
-              ? `已發送 6 位數驗證碼至 ${otpTargetEmail}`
+            ? "通過圖形驗證後，系統將寄送「信箱認證連結」至您的信箱"
+            : view === "CHECK_EMAIL_LINK"
+              ? `已寄送認證連結信至 ${targetEmail}`
               : "你的口袋健身房＋隨身智能教練"}
         </p>
       </div>
@@ -274,46 +247,73 @@ export default function LoginPage() {
         </div>
       )}
 
-      {/* ==================== VIEW 1: VERIFY 6-DIGIT EMAIL OTP ==================== */}
-      {view === "VERIFY_EMAIL_OTP" && (
-        <form onSubmit={handleVerifyEmailOtp} className="space-y-6">
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-[#111111]">
-              信箱 6 位數驗證碼
-            </label>
-            <div className="relative">
-              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E6E73]" />
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={8}
-                required
-                value={otpCodeInput}
-                onChange={(e) =>
-                  setOtpCodeInput(e.target.value.replace(/[^0-9]/g, ""))
-                }
-                placeholder="請輸入 6 位數字"
-                className="w-full h-12 rounded-2xl bg-[#F6F6F7] pl-10 pr-4 text-lg font-bold tracking-[0.35em] text-[#111111] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#6E6E73] focus:outline-none focus:ring-2 focus:ring-[#111111]/15"
-              />
+      {/* ==================== VIEW 1: CHECK EMAIL CONFIRMATION LINK ==================== */}
+      {view === "CHECK_EMAIL_LINK" && (
+        <div className="space-y-6">
+          <div className="rounded-3xl bg-[#F6F6F7] p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-white flex items-center justify-center shrink-0">
+                <MailCheck className="h-5 w-5 text-[#FF5500]" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-[#111111]">
+                  {linkPurpose === "signup"
+                    ? "還差最後一步即可開通帳號"
+                    : "請從信箱點擊連結登入"}
+                </p>
+                <p className="text-[11px] text-[#6E6E73]">
+                  不需輸入驗證碼，直接點擊信件中的連結即可
+                </p>
+              </div>
             </div>
-            <p className="text-[11px] text-[#6E6E73] leading-relaxed">
-              請檢查收件匣或垃圾郵件匣；若信件中附的是驗證按鈕，點擊確認後回此頁登入亦可完成開通。
-            </p>
+
+            <ol className="space-y-2.5 text-xs text-[#111111] leading-relaxed">
+              <li className="flex items-start gap-2.5">
+                <span className="h-5 w-5 rounded-full bg-[#111111] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  1
+                </span>
+                <span>
+                  開啟您的信箱（收件匣或垃圾郵件匣），找到{" "}
+                  <strong className="font-bold">Supabase Auth</strong> 寄出的認證信。
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="h-5 w-5 rounded-full bg-[#111111] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  2
+                </span>
+                <span>
+                  點擊信件內的{" "}
+                  <strong className="font-bold text-[#FF5500]">
+                    {linkPurpose === "signup"
+                      ? "Confirm email address"
+                      : "Log In / 認證連結"}
+                  </strong>{" "}
+                  完成真人信箱認證。
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="h-5 w-5 rounded-full bg-[#111111] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  3
+                </span>
+                <span>
+                  認證完成後會自動導回雲集 APP 登入；若未自動跳轉，點擊下方按鈕登入即可。
+                </span>
+              </li>
+            </ol>
           </div>
 
           <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+            type="button"
+            onClick={() => {
+              setLoginEmail(targetEmail);
+              setLoginPassword(linkPurpose === "signup" ? regPassword : "");
+              switchView("LOGIN_PASSWORD");
+              setInfoMsg("若您已完成點擊信箱認證連結，請直接輸入密碼登入。");
+            }}
+            className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2"
           >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                驗證中...
-              </>
-            ) : (
-              "確認驗證碼並進入"
-            )}
+            <CheckCircle2 className="h-4 w-4" />
+            我已點擊認證連結，返回登入
           </button>
 
           <div className="flex items-center justify-between text-xs font-bold pt-1">
@@ -321,7 +321,7 @@ export default function LoginPage() {
               type="button"
               onClick={() =>
                 switchView(
-                  otpType === "signup" ? "REGISTER" : "LOGIN_OTP"
+                  linkPurpose === "signup" ? "REGISTER" : "LOGIN_LINK"
                 )
               }
               className="inline-flex items-center gap-1 text-[#6E6E73] hover:text-[#111111]"
@@ -333,19 +333,19 @@ export default function LoginPage() {
             <button
               type="button"
               disabled={resendCooldown > 0 || isSubmitting}
-              onClick={handleResendOtp}
+              onClick={handleResendLink}
               className="text-[#FF5500] disabled:text-[#6E6E73]"
             >
               {resendCooldown > 0
                 ? `重新寄送 (${resendCooldown}s)`
-                : "重新寄送驗證碼"}
+                : "重新寄送認證連結"}
             </button>
           </div>
-        </form>
+        </div>
       )}
 
-      {/* ==================== VIEW 2: LOGIN (PASSWORD / EMAIL OTP) ==================== */}
-      {(view === "LOGIN_PASSWORD" || view === "LOGIN_OTP") && (
+      {/* ==================== VIEW 2: LOGIN (PASSWORD / EMAIL LINK) ==================== */}
+      {(view === "LOGIN_PASSWORD" || view === "LOGIN_LINK") && (
         <div className="space-y-6">
           {/* Login Method Tabs */}
           <div className="flex gap-5 border-b border-border-subtle">
@@ -362,14 +362,14 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => switchView("LOGIN_OTP")}
+              onClick={() => switchView("LOGIN_LINK")}
               className={`pb-2.5 text-xs font-bold border-b-2 transition-colors ${
-                view === "LOGIN_OTP"
+                view === "LOGIN_LINK"
                   ? "border-[#111111] text-[#111111]"
                   : "border-transparent text-[#6E6E73]"
               }`}
             >
-              信箱驗證碼登入
+              信箱認證連結登入
             </button>
           </div>
 
@@ -377,7 +377,7 @@ export default function LoginPage() {
             onSubmit={
               view === "LOGIN_PASSWORD"
                 ? handlePasswordLogin
-                : handleSendLoginOtp
+                : handleSendLoginLink
             }
             className="space-y-4"
           >
@@ -396,6 +396,11 @@ export default function LoginPage() {
                   className="w-full h-11 rounded-2xl bg-[#F6F6F7] pl-10 pr-4 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none focus:ring-2 focus:ring-[#111111]/15"
                 />
               </div>
+              {view === "LOGIN_LINK" && (
+                <p className="text-[11px] text-[#6E6E73]">
+                  將寄送一封登入認證連結至您的信箱，點擊信中連結即可直接進入。
+                </p>
+              )}
             </div>
 
             {view === "LOGIN_PASSWORD" && (
@@ -447,7 +452,7 @@ export default function LoginPage() {
               ) : view === "LOGIN_PASSWORD" ? (
                 "登入"
               ) : (
-                "發送信箱 6 位數驗證碼"
+                "發送信箱登入認證連結"
               )}
             </button>
           </form>
@@ -510,7 +515,7 @@ export default function LoginPage() {
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#111111]">
-              電子郵件（接收驗證碼用）
+              電子郵件（將寄送認證連結至此信箱）
             </label>
             <input
               type="email"
@@ -595,10 +600,10 @@ export default function LoginPage() {
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                送出驗證中...
+                寄送認證連結中...
               </>
             ) : (
-              "發送信箱驗證碼並註冊"
+              "發送信箱認證連結並註冊"
             )}
           </button>
 
