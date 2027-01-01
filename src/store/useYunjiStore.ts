@@ -287,6 +287,19 @@ interface YunjiStoreState {
     defaultRole: AppRoleMode;
     primaryGoal: FitnessGoal;
     districtId?: string;
+  }) => Promise<{
+    ok: boolean;
+    error?: string;
+    roleMode?: AppRoleMode;
+    needsEmailVerification?: boolean;
+    email?: string;
+  }>;
+  sendLoginEmailOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  resendSignupOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyEmailOtp: (input: {
+    email: string;
+    token: string;
+    type: "signup" | "email";
   }) => Promise<{ ok: boolean; error?: string; roleMode?: AppRoleMode }>;
   logout: () => void;
   setAppRoleMode: (mode: AppRoleMode) => void;
@@ -1346,8 +1359,31 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
 
     if (typeof window !== "undefined") {
       window.localStorage.setItem(LS_ACCOUNTS_KEY, JSON.stringify(nextAccounts));
-      window.localStorage.setItem(LS_SESSION_KEY, newAccount.email);
-      window.localStorage.setItem(LS_ROLE_KEY, defaultRole);
+      if (!needsEmailConfirm) {
+        window.localStorage.setItem(LS_SESSION_KEY, newAccount.email);
+        window.localStorage.setItem(LS_ROLE_KEY, defaultRole);
+      }
+    }
+
+    // 若 Supabase 開啟信箱驗證（尚未取得 session），先停留在驗證碼步驟，驗證通過再登入！
+    if (syncedToSupabase && needsEmailConfirm) {
+      set({
+        cloudStorageStatus: "supabase",
+        registeredAccounts: nextAccounts,
+        coaches: nextCoaches,
+        nearbyLearners: nextLearners,
+        coachApplication: nextCoachApplication,
+      });
+      get().showToast(
+        `驗證信已寄送至 ${cleanEmail}，請輸入信中 6 位數驗證碼完成開通`,
+        "lime"
+      );
+      return {
+        ok: true,
+        roleMode: defaultRole,
+        needsEmailVerification: true,
+        email: cleanEmail,
+      };
     }
 
     set({
@@ -1377,9 +1413,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
     void get().refreshCloudDirectory();
 
     const cloudSuffix = syncedToSupabase
-      ? needsEmailConfirm
-        ? "（已寫入雲端資料庫，跨裝置登入請先點信箱驗證信）"
-        : "（已即時寫入 Supabase 雲端資料庫）"
+      ? "（已即時寫入 Supabase 雲端資料庫）"
       : "";
 
     get().showToast(
@@ -1390,7 +1424,164 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
           : `註冊成功！歡迎加入雲集 YUNJI（所在區域：${resolvedDistrict.label}）${cloudSuffix}`,
       "lime"
     );
-    return { ok: true, roleMode: defaultRole };
+    return { ok: true, roleMode: defaultRole, needsEmailVerification: false };
+  },
+
+  sendLoginEmailOtp: async (email) => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      return { ok: false, error: "請輸入有效的 Email 信箱。" };
+    }
+    const sb = getSupabaseBrowserClient();
+    if (!sb) {
+      return { ok: false, error: "尚未連接雲端驗證服務。" };
+    }
+    const { error } = await sb.auth.signInWithOtp({
+      email: cleanEmail,
+      options: { shouldCreateUser: false },
+    });
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes("rate limit")) {
+        return {
+          ok: false,
+          error: "寄信頻率過高（Supabase 免費方案每小時有寄信上限），請稍後再試或改用密碼登入。",
+        };
+      }
+      if (msg.includes("signups not allowed") || msg.includes("not found")) {
+        return {
+          ok: false,
+          error: "找不到此 Email 帳號，請先切換到「建立新帳號」完成註冊。",
+        };
+      }
+      return { ok: false, error: `寄送驗證碼失敗：${error.message}` };
+    }
+    get().showToast(`已寄送驗證碼至 ${cleanEmail}，請至信箱查收`, "lime");
+    return { ok: true };
+  },
+
+  resendSignupOtp: async (email) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const sb = getSupabaseBrowserClient();
+    if (!sb) {
+      return { ok: false, error: "尚未連接雲端驗證服務。" };
+    }
+    const { error } = await sb.auth.resend({
+      type: "signup",
+      email: cleanEmail,
+    });
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes("rate limit")) {
+        return {
+          ok: false,
+          error: "重新寄送過於頻繁，請稍候 1 分鐘再試。",
+        };
+      }
+      return { ok: false, error: `重寄失敗：${error.message}` };
+    }
+    get().showToast(`已重新寄送驗證碼至 ${cleanEmail}`, "lime");
+    return { ok: true };
+  },
+
+  verifyEmailOtp: async ({ email, token, type }) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanToken = token.trim().replace(/\s+/g, "");
+    if (cleanToken.length < 6) {
+      return { ok: false, error: "請輸入信箱收到的 6 位數驗證碼。" };
+    }
+    const sb = getSupabaseBrowserClient();
+    if (!sb) {
+      return { ok: false, error: "尚未連接雲端驗證服務。" };
+    }
+
+    const { data, error } = await sb.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanToken,
+      type,
+    });
+
+    if (error || !data.user) {
+      return {
+        ok: false,
+        error: "驗證碼錯誤或已過期，請確認信箱中最新的 6 位數驗證碼後再試。",
+      };
+    }
+
+    const authUser = data.user;
+    const { data: profileRow } = await sb
+      .from("profiles")
+      .select("*")
+      .eq("id", authUser.id)
+      .maybeSingle();
+
+    const meta = (authUser.user_metadata || {}) as Record<string, string>;
+    const resolvedRole: AppRoleMode =
+      profileRow?.default_role === "COACH" || meta.default_role === "COACH"
+        ? "COACH"
+        : "USER";
+    const resolvedName =
+      profileRow?.name || meta.name || cleanEmail.split("@")[0];
+    const resolvedGoal =
+      (profileRow?.primary_goal as FitnessGoal) ||
+      (meta.primary_goal as FitnessGoal) ||
+      "減脂";
+    const resolvedDistrict = getDistrictById(
+      profileRow?.district_id || meta.district_id || "ntpc_tamsui"
+    );
+    const resolvedIsAdmin =
+      Boolean(profileRow?.is_admin) || isAdminEmail(cleanEmail);
+    const resolvedIsVerifiedCoach =
+      Boolean(profileRow?.is_verified_coach) || resolvedIsAdmin;
+
+    const verifiedAccount: AuthAccount = {
+      id: authUser.id,
+      name: resolvedName,
+      email: cleanEmail,
+      password: "",
+      defaultRole: resolvedRole,
+      primaryGoal: resolvedGoal,
+      districtId: resolvedDistrict.id,
+      districtLabel: resolvedDistrict.label,
+      isAdmin: resolvedIsAdmin,
+      isVerifiedCoach: resolvedIsVerifiedCoach,
+      createdAt: String(
+        profileRow?.created_at || new Date().toISOString()
+      ).slice(0, 10),
+    };
+
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LS_SESSION_KEY, cleanEmail);
+      window.localStorage.setItem(LS_ROLE_KEY, resolvedRole);
+    }
+
+    set((state) => ({
+      cloudStorageStatus: "supabase",
+      currentAccount: verifiedAccount,
+      appRoleMode: resolvedRole,
+      tokenBalance:
+        typeof profileRow?.token_balance === "number"
+          ? profileRow.token_balance
+          : state.tokenBalance,
+      user: {
+        ...state.user,
+        id: authUser.id,
+        name: resolvedName,
+        email: cleanEmail,
+        handle: profileRow?.handle || `@${cleanEmail.split("@")[0]}`,
+        avatarInitials:
+          profileRow?.avatar_initials || buildInitialsFromName(resolvedName),
+        primaryGoal: resolvedGoal,
+        districtId: resolvedDistrict.id,
+        districtLabel: resolvedDistrict.label,
+        isAdmin: resolvedIsAdmin,
+        isVerifiedCoach: resolvedIsVerifiedCoach,
+      },
+    }));
+
+    void get().refreshCloudDirectory();
+    get().showToast(`信箱驗證成功！歡迎加入雲集，${resolvedName}`, "lime");
+    return { ok: true, roleMode: resolvedRole };
   },
 
   logout: () => {

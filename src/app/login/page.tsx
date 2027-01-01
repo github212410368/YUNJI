@@ -1,37 +1,54 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeft,
   Briefcase,
-  Cloud,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
-  UserPlus,
+  ShieldCheck,
   UserRound,
-  Zap,
 } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { FITNESS_GOALS } from "@/data/mockSeed";
-import { isSupabaseConfigured } from "@/lib/supabase";
-import { Button, Card } from "@/components/ui";
 import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
+import {
+  AlphanumericCaptcha,
+  generateCaptchaCode,
+} from "@/components/auth/AlphanumericCaptcha";
 import type { AppRoleMode, FitnessGoal } from "@/types/yunji";
+
+type AuthView = "LOGIN_PASSWORD" | "LOGIN_OTP" | "REGISTER" | "VERIFY_EMAIL_OTP";
 
 export default function LoginPage() {
   const router = useRouter();
   const loginWithAccount = useYunjiStore((s) => s.loginWithAccount);
   const registerAccount = useYunjiStore((s) => s.registerAccount);
-  const supabaseLive = isSupabaseConfigured();
+  const sendLoginEmailOtp = useYunjiStore((s) => s.sendLoginEmailOtp);
+  const resendSignupOtp = useYunjiStore((s) => s.resendSignupOtp);
+  const verifyEmailOtp = useYunjiStore((s) => s.verifyEmailOtp);
 
-  const [view, setView] = useState<"LOGIN" | "REGISTER">("LOGIN");
+  const [view, setView] = useState<AuthView>("LOGIN_PASSWORD");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Graphic Alphanumeric Captcha (英數混合真人驗證)
+  const [captchaCode, setCaptchaCode] = useState<string>("K7P9M");
+  const [captchaInput, setCaptchaInput] = useState<string>("");
+
+  // Email 6-Digit OTP Verification State
+  const [otpTargetEmail, setOtpTargetEmail] = useState<string>("");
+  const [otpType, setOtpType] = useState<"signup" | "email">("signup");
+  const [otpCodeInput, setOtpCodeInput] = useState<string>("");
+  const [resendCooldown, setResendCooldown] = useState<number>(0);
 
   // Login Form State
   const [loginEmail, setLoginEmail] = useState("");
@@ -46,15 +63,48 @@ export default function LoginPage() {
   const [regGoal, setRegGoal] = useState<FitnessGoal>("減脂");
   const [regDistrictId, setRegDistrictId] = useState<string>("ntpc_tamsui");
 
-  const handleLoginSubmit = async (e: React.FormEvent) => {
+  // Generate fresh client-side captcha on mount
+  useEffect(() => {
+    setCaptchaCode(generateCaptchaCode(5));
+  }, []);
+
+  // Countdown timer for resending email OTP
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const refreshCaptcha = () => {
+    setCaptchaCode(generateCaptchaCode(5));
+    setCaptchaInput("");
+  };
+
+  const validateCaptchaOrFail = (): boolean => {
+    if (captchaInput.trim().toUpperCase() !== captchaCode.toUpperCase()) {
+      setErrorMsg("圖形英數驗證碼不正確，請重新輸入。");
+      refreshCaptcha();
+      return false;
+    }
+    return true;
+  };
+
+  // 1) Password Login (requires Graphic Alphanumeric Captcha)
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setErrorMsg(null);
+    setInfoMsg(null);
+    if (!validateCaptchaOrFail()) return;
+
     setIsSubmitting(true);
     try {
       const res = await loginWithAccount(loginEmail, loginPassword);
       if (!res.ok) {
-        setErrorMsg(res.error || "登入失敗，請再試一次。");
+        setErrorMsg(res.error || "登入失敗，請確認帳號與密碼。");
+        refreshCaptcha();
         return;
       }
       router.replace(res.roleMode === "COACH" ? "/coach" : "/home");
@@ -63,14 +113,45 @@ export default function LoginPage() {
     }
   };
 
+  // 2) Email OTP Login — Step 1 (requires Graphic Alphanumeric Captcha, then sends 6-digit email OTP)
+  const handleSendLoginOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+    if (!validateCaptchaOrFail()) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await sendLoginEmailOtp(loginEmail);
+      if (!res.ok) {
+        setErrorMsg(res.error || "寄送驗證碼失敗，請稍後再試。");
+        refreshCaptcha();
+        return;
+      }
+      setOtpTargetEmail(loginEmail.trim().toLowerCase());
+      setOtpType("email");
+      setOtpCodeInput("");
+      setResendCooldown(60);
+      setView("VERIFY_EMAIL_OTP");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 3) Registration — Step 1 (requires Graphic Alphanumeric Captcha, then sends 6-digit Email OTP if Confirm Email is ON)
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setErrorMsg(null);
+    setInfoMsg(null);
+
     if (regPassword !== regConfirmPassword) {
       setErrorMsg("兩次輸入的密碼不一致，請重新確認。");
       return;
     }
+    if (!validateCaptchaOrFail()) return;
+
     setIsSubmitting(true);
     try {
       const res = await registerAccount({
@@ -81,8 +162,44 @@ export default function LoginPage() {
         primaryGoal: regGoal,
         districtId: regDistrictId,
       });
+
       if (!res.ok) {
         setErrorMsg(res.error || "註冊失敗，請檢查欄位。");
+        refreshCaptcha();
+        return;
+      }
+
+      if (res.needsEmailVerification && res.email) {
+        setOtpTargetEmail(res.email);
+        setOtpType("signup");
+        setOtpCodeInput("");
+        setResendCooldown(60);
+        setView("VERIFY_EMAIL_OTP");
+        return;
+      }
+
+      router.replace(res.roleMode === "COACH" ? "/coach" : "/home");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 4) Verify 6-Digit Email OTP (for both Signup & OTP Login)
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    setIsSubmitting(true);
+    try {
+      const res = await verifyEmailOtp({
+        email: otpTargetEmail,
+        token: otpCodeInput,
+        type: otpType,
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error || "信箱驗證碼錯誤或已過期。");
         return;
       }
       router.replace(res.roleMode === "COACH" ? "/coach" : "/home");
@@ -91,96 +208,213 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickDemoLogin = async (email: string) => {
-    if (isSubmitting) return;
+  // 5) Resend Email OTP
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || isSubmitting) return;
     setErrorMsg(null);
+    setInfoMsg(null);
     setIsSubmitting(true);
     try {
-      const res = await loginWithAccount(email, "123456");
-      if (res.ok) {
-        router.replace(res.roleMode === "COACH" ? "/coach" : "/home");
+      const res =
+        otpType === "signup"
+          ? await resendSignupOtp(otpTargetEmail)
+          : await sendLoginEmailOtp(otpTargetEmail);
+      if (!res.ok) {
+        setErrorMsg(res.error || "重寄失敗，請稍候再試。");
+        return;
       }
+      setInfoMsg("已重新寄出驗證碼，請至信箱（或垃圾郵件匣）查收。");
+      setResendCooldown(60);
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const switchView = (next: AuthView) => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    refreshCaptcha();
+    setView(next);
+  };
+
   return (
-    <div className="min-h-full flex flex-col justify-center py-6 px-5 bg-white">
-      {/* Brand Header (Facebook-inspired clean centered identity) */}
-      <div className="text-center mb-6 space-y-2">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#111111] text-[#FF5500] shadow-md">
-          <Zap className="h-7 w-7 fill-current stroke-[2.2]" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#111111]">
-            雲集 <span className="font-display text-[#FF5500]">YUNJI</span>
-          </h1>
-          <p className="text-xs text-text-muted mt-1">
-            {view === "LOGIN"
-              ? "你的口袋健身房＋隨身智能教練"
-              : "建立專屬帳號，開始你的智慧健身或教練事業"}
-          </p>
-        </div>
+    <div className="min-h-full flex flex-col justify-center px-6 py-8 bg-white">
+      {/* Clean Minimalist Title */}
+      <div className="mb-8 space-y-1.5">
+        <p className="text-xs font-bold tracking-widest text-[#FF5500]">
+          YUNJI CLUB
+        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
+          {view === "REGISTER"
+            ? "建立雲集帳號"
+            : view === "VERIFY_EMAIL_OTP"
+              ? "輸入信箱驗證碼"
+              : "歡迎回來"}
+        </h1>
+        <p className="text-xs text-[#6E6E73]">
+          {view === "REGISTER"
+            ? "完成真人圖形驗證與信箱驗證即可開始使用"
+            : view === "VERIFY_EMAIL_OTP"
+              ? `已發送 6 位數驗證碼至 ${otpTargetEmail}`
+              : "你的口袋健身房＋隨身智能教練"}
+        </p>
       </div>
 
-      {/* Error Alert */}
+      {/* Error / Info Alerts */}
       {errorMsg && (
-        <div className="mb-4 flex items-start gap-2 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs text-[#991B1B]">
+        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#991B1B]">
           <AlertCircle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
+      {infoMsg && (
+        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#F6F6F7] px-4 py-3 text-xs font-semibold text-[#111111]">
+          <ShieldCheck className="h-4 w-4 text-[#FF5500] shrink-0 mt-0.5" />
+          <span>{infoMsg}</span>
+        </div>
+      )}
 
-      {view === "LOGIN" ? (
-        /* ======================== LOGIN VIEW ======================== */
-        <div className="space-y-4">
-          <Card variant="default" padding="lg" className="space-y-4">
-            <form onSubmit={handleLoginSubmit} className="space-y-3">
-              <div className="space-y-1">
-                <label
-                  htmlFor="login-email"
-                  className="text-xs font-bold text-[#111111]"
-                >
-                  電子郵件帳號
-                </label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-                  <input
-                    id="login-email"
-                    type="email"
-                    required
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className="w-full h-11 rounded-xl bg-[#F5F6F8] border border-border-subtle pl-10 pr-3 text-sm text-[#111111] placeholder:text-text-muted focus:outline-none focus:bg-white focus:border-[#111111]"
-                  />
-                </div>
+      {/* ==================== VIEW 1: VERIFY 6-DIGIT EMAIL OTP ==================== */}
+      {view === "VERIFY_EMAIL_OTP" && (
+        <form onSubmit={handleVerifyEmailOtp} className="space-y-6">
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[#111111]">
+              信箱 6 位數驗證碼
+            </label>
+            <div className="relative">
+              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E6E73]" />
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                required
+                value={otpCodeInput}
+                onChange={(e) =>
+                  setOtpCodeInput(e.target.value.replace(/[^0-9]/g, ""))
+                }
+                placeholder="請輸入 6 位數字"
+                className="w-full h-12 rounded-2xl bg-[#F6F6F7] pl-10 pr-4 text-lg font-bold tracking-[0.35em] text-[#111111] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#6E6E73] focus:outline-none focus:ring-2 focus:ring-[#111111]/15"
+              />
+            </div>
+            <p className="text-[11px] text-[#6E6E73] leading-relaxed">
+              請檢查收件匣或垃圾郵件匣；若信件中附的是驗證按鈕，點擊確認後回此頁登入亦可完成開通。
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                驗證中...
+              </>
+            ) : (
+              "確認驗證碼並進入"
+            )}
+          </button>
+
+          <div className="flex items-center justify-between text-xs font-bold pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                switchView(
+                  otpType === "signup" ? "REGISTER" : "LOGIN_OTP"
+                )
+              }
+              className="inline-flex items-center gap-1 text-[#6E6E73] hover:text-[#111111]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回修改信箱
+            </button>
+
+            <button
+              type="button"
+              disabled={resendCooldown > 0 || isSubmitting}
+              onClick={handleResendOtp}
+              className="text-[#FF5500] disabled:text-[#6E6E73]"
+            >
+              {resendCooldown > 0
+                ? `重新寄送 (${resendCooldown}s)`
+                : "重新寄送驗證碼"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* ==================== VIEW 2: LOGIN (PASSWORD / EMAIL OTP) ==================== */}
+      {(view === "LOGIN_PASSWORD" || view === "LOGIN_OTP") && (
+        <div className="space-y-6">
+          {/* Login Method Tabs */}
+          <div className="flex gap-5 border-b border-border-subtle">
+            <button
+              type="button"
+              onClick={() => switchView("LOGIN_PASSWORD")}
+              className={`pb-2.5 text-xs font-bold border-b-2 transition-colors ${
+                view === "LOGIN_PASSWORD"
+                  ? "border-[#111111] text-[#111111]"
+                  : "border-transparent text-[#6E6E73]"
+              }`}
+            >
+              密碼登入
+            </button>
+            <button
+              type="button"
+              onClick={() => switchView("LOGIN_OTP")}
+              className={`pb-2.5 text-xs font-bold border-b-2 transition-colors ${
+                view === "LOGIN_OTP"
+                  ? "border-[#111111] text-[#111111]"
+                  : "border-transparent text-[#6E6E73]"
+              }`}
+            >
+              信箱驗證碼登入
+            </button>
+          </div>
+
+          <form
+            onSubmit={
+              view === "LOGIN_PASSWORD"
+                ? handlePasswordLogin
+                : handleSendLoginOtp
+            }
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#111111]">
+                電子郵件帳號
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E6E73]" />
+                <input
+                  type="email"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full h-11 rounded-2xl bg-[#F6F6F7] pl-10 pr-4 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none focus:ring-2 focus:ring-[#111111]/15"
+                />
               </div>
+            </div>
 
-              <div className="space-y-1">
-                <label
-                  htmlFor="login-password"
-                  className="text-xs font-bold text-[#111111]"
-                >
-                  密碼
-                </label>
+            {view === "LOGIN_PASSWORD" && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[#111111]">密碼</label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E6E73]" />
                   <input
-                    id="login-password"
                     type={showPassword ? "text" : "password"}
                     required
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="請輸入密碼"
-                    className="w-full h-11 rounded-xl bg-[#F5F6F8] border border-border-subtle pl-10 pr-10 text-sm text-[#111111] placeholder:text-text-muted focus:outline-none focus:bg-white focus:border-[#111111]"
+                    className="w-full h-11 rounded-2xl bg-[#F6F6F7] pl-10 pr-10 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none focus:ring-2 focus:ring-[#111111]/15"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "隱藏密碼" : "顯示密碼"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-[#111111]"
+                    onClick={() => setShowPassword((p) => !p)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6E6E73]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -190,291 +424,194 @@ export default function LoginPage() {
                   </button>
                 </div>
               </div>
+            )}
 
-              <Button
-                type="submit"
-                size="lg"
-                variant="primary"
-                fullWidth
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    連線驗證中…
-                  </>
-                ) : (
-                  "登入雲集 YUNJI"
-                )}
-              </Button>
-            </form>
+            {/* Graphic Alphanumeric Captcha */}
+            <AlphanumericCaptcha
+              code={captchaCode}
+              value={captchaInput}
+              onChange={setCaptchaInput}
+              onRefresh={refreshCaptcha}
+            />
 
-            <div className="relative py-1">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border-subtle" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-[11px] text-text-muted">
-                  還沒有帳號嗎？
-                </span>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              size="lg"
-              variant="accent"
-              fullWidth
-              onClick={() => {
-                setErrorMsg(null);
-                setView("REGISTER");
-              }}
-            >
-              <UserPlus className="h-4 w-4" />
-              建立新帳號（註冊）
-            </Button>
-          </Card>
-
-          {/* 1-Click Demo Account Quick Sign-in */}
-          <div className="rounded-2xl bg-[#F5F6F8] border border-border-subtle p-3.5 space-y-2.5">
-            <p className="text-[11px] font-bold text-[#111111] text-center">
-              一鍵體驗示範帳號（免輸入密碼）
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickDemoLogin("demo@yunji.app")}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-white border border-border-subtle py-2.5 px-2 text-xs font-bold text-[#111111] hover:border-[#111111] active:scale-95 transition-all"
-              >
-                <UserRound className="h-3.5 w-3.5 text-[#FF5500]" />
-                示範學員登入
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDemoLogin("coach@yunji.app")}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-white border border-border-subtle py-2.5 px-2 text-xs font-bold text-[#111111] hover:border-[#111111] active:scale-95 transition-all"
-              >
-                <Briefcase className="h-3.5 w-3.5 text-[#111111]" />
-                示範教練登入
-              </button>
-            </div>
-            <p className="text-[10px] text-text-muted text-center">
-              學員：`demo@yunji.app`｜教練：`coach@yunji.app`（密碼皆 `123456`）
-            </p>
-          </div>
-        </div>
-      ) : (
-        /* ======================== REGISTER VIEW ======================== */
-        <Card variant="default" padding="lg" className="space-y-4">
-          <form onSubmit={handleRegisterSubmit} className="space-y-3">
-            {/* Choose Identity: Learner vs Coach */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#111111]">
-                選擇你的主要身分（登入後仍可隨時切換）
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRegRole("USER")}
-                  className={`flex flex-col items-start gap-1 rounded-xl p-2.5 border text-left transition-all ${
-                    regRole === "USER"
-                      ? "bg-[#111111] text-white border-[#111111]"
-                      : "bg-[#F5F6F8] text-[#111111] border-border-subtle"
-                  }`}
-                >
-                  <UserRound
-                    className={`h-4 w-4 ${
-                      regRole === "USER" ? "text-[#FF5500]" : "text-text-secondary"
-                    }`}
-                  />
-                  <span className="text-xs font-bold">我是用戶（學員）</span>
-                  <span
-                    className={`text-[10px] ${
-                      regRole === "USER" ? "text-white/75" : "text-text-muted"
-                    }`}
-                  >
-                    找教練・記熱量・上課
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setRegRole("COACH")}
-                  className={`flex flex-col items-start gap-1 rounded-xl p-2.5 border text-left transition-all ${
-                    regRole === "COACH"
-                      ? "bg-[#FF5500] text-white border-[#FF5500]"
-                      : "bg-[#F5F6F8] text-[#111111] border-border-subtle"
-                  }`}
-                >
-                  <Briefcase
-                    className={`h-4 w-4 ${
-                      regRole === "COACH" ? "text-white" : "text-text-secondary"
-                    }`}
-                  />
-                  <span className="text-xs font-bold">我是教練</span>
-                  <span
-                    className={`text-[10px] ${
-                      regRole === "COACH" ? "text-white/85" : "text-text-muted"
-                    }`}
-                  >
-                    看客戶排程・管課程
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="reg-name"
-                className="text-xs font-bold text-[#111111]"
-              >
-                姓名或暱稱
-              </label>
-              <input
-                id="reg-name"
-                type="text"
-                required
-                value={regName}
-                onChange={(e) => setRegName(e.target.value)}
-                placeholder="例如：林小美 / Alex"
-                className="w-full h-10 rounded-xl bg-[#F5F6F8] border border-border-subtle px-3 text-sm text-[#111111] focus:outline-none focus:bg-white focus:border-[#111111]"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="reg-email"
-                className="text-xs font-bold text-[#111111]"
-              >
-                電子郵件帳號
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                required
-                value={regEmail}
-                onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="w-full h-10 rounded-xl bg-[#F5F6F8] border border-border-subtle px-3 text-sm text-[#111111] focus:outline-none focus:bg-white focus:border-[#111111]"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label
-                  htmlFor="reg-password"
-                  className="text-xs font-bold text-[#111111]"
-                >
-                  設定密碼
-                </label>
-                <input
-                  id="reg-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={regPassword}
-                  onChange={(e) => setRegPassword(e.target.value)}
-                  placeholder="至少 6 碼"
-                  className="w-full h-10 rounded-xl bg-[#F5F6F8] border border-border-subtle px-3 text-sm text-[#111111] focus:outline-none focus:bg-white focus:border-[#111111]"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="reg-confirm"
-                  className="text-xs font-bold text-[#111111]"
-                >
-                  確認密碼
-                </label>
-                <input
-                  id="reg-confirm"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={regConfirmPassword}
-                  onChange={(e) => setRegConfirmPassword(e.target.value)}
-                  placeholder="再輸入一次"
-                  className="w-full h-10 rounded-xl bg-[#F5F6F8] border border-border-subtle px-3 text-sm text-[#111111] focus:outline-none focus:bg-white focus:border-[#111111]"
-                />
-              </div>
-            </div>
-
-            {/* Privacy-Safe Full Taiwan City + District Selector */}
-            <div className="space-y-1">
-              <label
-                htmlFor="reg-region-city"
-                className="text-xs font-bold text-[#111111]"
-              >
-                所在縣市與鄉鎮市區（僅用於附近配對，絕不公開精準定位）
-              </label>
-              <TaiwanRegionSelector
-                idPrefix="reg-region"
-                size="md"
-                value={regDistrictId}
-                onChange={setRegDistrictId}
-                cityAriaLabel="選擇註冊縣市"
-                districtAriaLabel="選擇註冊鄉鎮市區"
-              />
-            </div>
-
-            {/* Fitness Goal / Specialty */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#111111]">
-                {regRole === "COACH" ? "主要教學方向" : "目前健身目標"}
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {FITNESS_GOALS.map((goal) => (
-                  <button
-                    key={goal}
-                    type="button"
-                    onClick={() => setRegGoal(goal)}
-                    className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition-all ${
-                      regGoal === goal
-                        ? "bg-[#111111] text-white border-[#111111]"
-                        : "bg-white text-text-secondary border-border-subtle"
-                    }`}
-                  >
-                    {goal}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <Button
+            <button
               type="submit"
-              size="lg"
-              variant="accent"
-              fullWidth
               disabled={isSubmitting}
+              className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 mt-2"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  建立雲端帳號中…
+                  處理中...
                 </>
+              ) : view === "LOGIN_PASSWORD" ? (
+                "登入"
               ) : (
-                "完成註冊並開始使用"
+                "發送信箱 6 位數驗證碼"
               )}
-            </Button>
+            </button>
           </form>
 
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMsg(null);
-              setView("LOGIN");
-            }}
-            className="w-full text-center text-xs font-semibold text-text-secondary hover:text-[#111111] pt-1"
-          >
-            已經有帳號了？<span className="text-[#FF5500] underline ml-1">直接登入</span>
-          </button>
-        </Card>
-      )}
-      {supabaseLive && (
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-medium text-text-muted">
-          <Cloud className="h-3.5 w-3.5 text-[#10B981]" />
-          <span>已連線 Supabase 雲端資料庫・跨裝置即時同步</span>
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={() => switchView("REGISTER")}
+              className="text-xs font-bold text-[#6E6E73] hover:text-[#111111]"
+            >
+              還沒有帳號？{" "}
+              <span className="text-[#FF5500]">立即註冊 →</span>
+            </button>
+          </div>
         </div>
+      )}
+
+      {/* ==================== VIEW 3: REGISTER ==================== */}
+      {view === "REGISTER" && (
+        <form onSubmit={handleRegisterSubmit} className="space-y-4">
+          {/* Role Switch */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setRegRole("USER")}
+              className={`rounded-2xl p-3 text-left transition-colors ${
+                regRole === "USER"
+                  ? "bg-[#111111] text-white"
+                  : "bg-[#F6F6F7] text-[#111111]"
+              }`}
+            >
+              <UserRound className="h-4 w-4 text-[#FF5500] mb-1" />
+              <p className="text-xs font-bold">一般學員</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegRole("COACH")}
+              className={`rounded-2xl p-3 text-left transition-colors ${
+                regRole === "COACH"
+                  ? "bg-[#111111] text-white"
+                  : "bg-[#F6F6F7] text-[#111111]"
+              }`}
+            >
+              <Briefcase className="h-4 w-4 text-[#FF5500] mb-1" />
+              <p className="text-xs font-bold">申請成為教練</p>
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-[#111111]">姓名或暱稱</label>
+            <input
+              type="text"
+              required
+              value={regName}
+              onChange={(e) => setRegName(e.target.value)}
+              placeholder="例如：陳宇軒"
+              className="w-full h-11 rounded-2xl bg-[#F6F6F7] px-4 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-[#111111]">
+              電子郵件（接收驗證碼用）
+            </label>
+            <input
+              type="email"
+              required
+              value={regEmail}
+              onChange={(e) => setRegEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full h-11 rounded-2xl bg-[#F6F6F7] px-4 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#111111]">密碼</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={regPassword}
+                onChange={(e) => setRegPassword(e.target.value)}
+                placeholder="至少 6 碼"
+                className="w-full h-11 rounded-2xl bg-[#F6F6F7] px-3.5 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#111111]">確認密碼</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={regConfirmPassword}
+                onChange={(e) => setRegConfirmPassword(e.target.value)}
+                placeholder="再次輸入"
+                className="w-full h-11 rounded-2xl bg-[#F6F6F7] px-3.5 text-sm text-[#111111] placeholder:text-[#6E6E73] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-[#111111]">主要目標</label>
+            <div className="flex flex-wrap gap-1.5">
+              {FITNESS_GOALS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setRegGoal(g)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold ${
+                    regGoal === g
+                      ? "bg-[#111111] text-white"
+                      : "bg-[#F6F6F7] text-[#111111]"
+                  }`}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-[#111111]">
+              所在地區（僅供附近 10km 配對）
+            </label>
+            <TaiwanRegionSelector
+              value={regDistrictId}
+              onChange={setRegDistrictId}
+            />
+          </div>
+
+          {/* Graphic Alphanumeric Captcha */}
+          <AlphanumericCaptcha
+            code={captchaCode}
+            value={captchaInput}
+            onChange={setCaptchaInput}
+            onRefresh={refreshCaptcha}
+          />
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                送出驗證中...
+              </>
+            ) : (
+              "發送信箱驗證碼並註冊"
+            )}
+          </button>
+
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              onClick={() => switchView("LOGIN_PASSWORD")}
+              className="text-xs font-bold text-[#6E6E73] hover:text-[#111111]"
+            >
+              已經有帳號？ <span className="text-[#FF5500]">返回登入 →</span>
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );
