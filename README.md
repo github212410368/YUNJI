@@ -69,6 +69,12 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.16.1 — 2027-01-01｜禁止重複信箱註冊（後端 Supabase 即時查重 ＋ 空 identities 攔截）
+- **後端信箱查重 API（[`src/app/api/auth/check-email/route.ts`](src/app/api/auth/check-email/route.ts)）**：
+  - 註冊送出前即時比對 `public.profiles`（不分大小寫）與 `auth.users`（含尚未點擊認證信的待確認帳號），同一組 Email 嚴格禁止重複註冊，同時節省寄信額度。
+- **前端雙重防護與引導（[`src/store/useYunjiStore.ts`](src/store/useYunjiStore.ts)、[`src/app/login/page.tsx`](src/app/login/page.tsx)）**：
+  - 針對 Supabase 開啟信箱驗證時重複 `signUp` 會靜默回傳空 `identities: []` 的行為加以攔截，立即提示「同一組信箱不可重複註冊」，並提供一鍵帶入信箱跳回登入頁按鈕。
+
 ### v0.16.0 — 2027-01-01｜多元社群一鍵登入（LINE ＋ Facebook ＋ Google OAuth 串接 ＋ 隱私權政策與服務條款頁）
 - **LINE Login OAuth 2.0 完整後端串接（[`src/app/api/auth/line/route.ts`](src/app/api/auth/line/route.ts)、[`src/app/api/auth/line/callback/route.ts`](src/app/api/auth/line/callback/route.ts)）**：
   - 採用 CSRF `state` Cookie 驗證、LINE Authorization Code 交換與 Profile 讀取；通過驗證後透過 Supabase Admin API 自動建立／查找用戶、綁定 `profiles.line_user_id`，並簽發一次性認證憑證導回 `/auth/callback` 自動完成雲端登入。

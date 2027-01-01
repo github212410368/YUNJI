@@ -103,6 +103,9 @@ function LoginPageInner() {
   const [view, setView] = useState<AuthView>("LOGIN_PASSWORD");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [duplicateEmailHint, setDuplicateEmailHint] = useState<string | null>(
+    null
+  );
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [socialLoading, setSocialLoading] = useState<
@@ -262,6 +265,7 @@ function LoginPageInner() {
 
       if (!res.ok) {
         setErrorMsg(res.error || "註冊失敗，請檢查欄位。");
+        setDuplicateEmailHint(res.alreadyRegistered ? res.email || regEmail : null);
         refreshCaptcha();
         return;
       }
@@ -304,6 +308,7 @@ function LoginPageInner() {
 
   const switchView = (next: AuthView) => {
     setErrorMsg(null);
+    setDuplicateEmailHint(null);
     setInfoMsg(null);
     refreshCaptcha();
     setView(next);
@@ -334,9 +339,23 @@ function LoginPageInner() {
 
       {/* Error / Info Alerts */}
       {errorMsg && (
-        <div className="mb-5 flex items-start gap-2 rounded-2xl bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#991B1B] leading-relaxed">
-          <AlertCircle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" />
-          <span>{errorMsg}</span>
+        <div className="mb-5 flex flex-col gap-2 rounded-2xl bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#991B1B] leading-relaxed">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" />
+            <span>{errorMsg}</span>
+          </div>
+          {duplicateEmailHint && (
+            <button
+              type="button"
+              onClick={() => {
+                setLoginEmail(duplicateEmailHint);
+                switchView("LOGIN_PASSWORD");
+              }}
+              className="self-start ml-6 text-xs font-bold text-[#FF5500] underline"
+            >
+              直接以 {duplicateEmailHint} 前往登入 →
+            </button>
+          )}
         </div>
       )}
       {infoMsg && (

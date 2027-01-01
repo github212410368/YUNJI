@@ -292,6 +292,7 @@ interface YunjiStoreState {
     error?: string;
     roleMode?: AppRoleMode;
     needsEmailVerification?: boolean;
+    alreadyRegistered?: boolean;
     email?: string;
   }>;
   sendLoginEmailOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
@@ -1233,13 +1234,39 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
     let syncedToSupabase = false;
     let needsEmailConfirm = false;
 
-    // 1) Real Supabase Cloud Sign-Up (triggers DB auto-insert into profiles + coach_directory / learner_directory!)
+    // 1) Real Supabase Cloud Sign-Up (with server-side duplicate email guard + identities check!)
     const sb = getSupabaseBrowserClient();
     const redirectUrl =
       typeof window !== "undefined"
         ? `${window.location.origin}/login`
         : undefined;
     if (sb) {
+      // 1a) Server-side pre-check so duplicate emails are rejected before hitting Supabase signUp / email quota
+      try {
+        const checkRes = await fetch("/api/auth/check-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail }),
+        });
+        if (checkRes.ok) {
+          const checkJson = (await checkRes.json()) as {
+            ok?: boolean;
+            exists?: boolean;
+          };
+          if (checkJson.exists) {
+            return {
+              ok: false,
+              alreadyRegistered: true,
+              email: cleanEmail,
+              error:
+                "此 Email 已經註冊過了，同一組信箱不可重複註冊，請直接返回登入。",
+            };
+          }
+        }
+      } catch {
+        // Continue to Supabase signUp check below if pre-check fails transiently
+      }
+
       const { data, error } = await sb.auth.signUp({
         email: cleanEmail,
         password,
@@ -1261,7 +1288,10 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         if (lower.includes("already registered") || lower.includes("already exists")) {
           return {
             ok: false,
-            error: "此 Email 已經註冊過了，請直接返回登入。",
+            alreadyRegistered: true,
+            email: cleanEmail,
+            error:
+              "此 Email 已經註冊過了，同一組信箱不可重複註冊，請直接返回登入。",
           };
         }
         if (lower.includes("invalid") && lower.includes("email")) {
@@ -1282,6 +1312,21 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
         };
       }
 
+      // 1b) Supabase User Enumeration Protection: when Confirm Email is ON, duplicate signUp returns error=null with identities=[]
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        return {
+          ok: false,
+          alreadyRegistered: true,
+          email: cleanEmail,
+          error:
+            "此 Email 已經註冊過了，同一組信箱不可重複註冊，請直接返回登入。",
+        };
+      }
+
       if (data.user) {
         resolvedUserId = data.user.id;
         syncedToSupabase = true;
@@ -1294,7 +1339,10 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       if (exists) {
         return {
           ok: false,
-          error: "此 Email 已經註冊過了，請直接返回登入。",
+          alreadyRegistered: true,
+          email: cleanEmail,
+          error:
+            "此 Email 已經註冊過了，同一組信箱不可重複註冊，請直接返回登入。",
         };
       }
     }
