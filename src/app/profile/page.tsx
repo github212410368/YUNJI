@@ -127,109 +127,106 @@ export default function ProfilePage() {
   const paidTokensEstimate = Math.max(0, tokenBalance - bonusTokensEstimate);
 
   return (
-    <div className="space-y-5 pb-4">
-      {/* 1. User Header (Exact Template) */}
+    <div className="space-y-7 pb-4">
+      {/* 1. User Header */}
       <section className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-[#111111] truncate">
             {user.name}
           </h1>
-          <p className="text-xs text-[#6E6E73] mt-0.5 tabular-nums">
-            {user.primaryGoal}目標 • {user.bodyMetrics.heightCm} cm •{" "}
-            {user.bodyMetrics.weightKg} kg • 體脂{" "}
-            {user.bodyMetrics.bodyFatPercent}%
+          <p className="text-xs text-[#6E6E73] mt-1 tabular-nums">
+            {user.primaryGoal} • {user.bodyMetrics.heightCm}cm •{" "}
+            {user.bodyMetrics.weightKg}kg
           </p>
         </div>
 
-        <span className="shrink-0 px-3 py-1 rounded-full bg-[#F6F6F7] text-xs font-bold text-[#111111]">
-          {isVip ? "VIP 會員" : "一般會員"}
+        <span className="shrink-0 px-3 py-1.5 rounded-full bg-[#F6F6F7] text-xs font-bold text-[#111111]">
+          {isVip ? "VIP 9折" : "一般會員"}
         </span>
       </section>
 
-      {/* 2. Lightweight Health Card (Heart Rate & Steps — Exact Template) */}
-      <section className="rounded-2xl bg-[#F6F6F7] p-4 space-y-3">
+      {/* 2. Lightweight Health Card */}
+      <section className="rounded-3xl bg-[#F6F6F7] p-5 space-y-3.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[#111111]">
-            心率與步數紀錄
+          <span className="text-sm font-bold text-[#111111]">
+            心率與步數
           </span>
           <Link
             href="/schedule"
             className="text-xs font-bold text-[#FF5500]"
           >
-            更新 / 同步
+            更新 →
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <div className="rounded-xl bg-white p-3">
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="rounded-2xl bg-white p-3.5">
             <p className="text-[#6E6E73]">最新心率</p>
-            <p className="text-lg font-bold text-[#111111] tabular-nums mt-0.5">
+            <p className="text-lg font-bold text-[#111111] tabular-nums mt-1">
               {todayHabit.heartRateBpm ?? 74} BPM
             </p>
           </div>
-          <div className="rounded-xl bg-white p-3">
+          <div className="rounded-2xl bg-white p-3.5">
             <p className="text-[#6E6E73]">今日步數</p>
-            <p className="text-lg font-bold text-[#111111] tabular-nums mt-0.5">
+            <p className="text-lg font-bold text-[#111111] tabular-nums mt-1">
               {(todayHabit.dailySteps ?? 6840).toLocaleString("zh-TW")} 步
             </p>
           </div>
         </div>
       </section>
 
-      {/* 3. FIFO Point Lots Transparency Card (Exact Template) */}
+      {/* 3. FIFO Point Lots Transparency Card */}
       <button
         type="button"
         onClick={() => setWalletModalOpen(true)}
-        className="w-full rounded-2xl bg-[#F6F6F7] p-4 text-left space-y-2 text-xs hover:opacity-95 transition-opacity"
+        className="w-full rounded-3xl bg-[#F6F6F7] p-5 text-left space-y-2.5 text-xs hover:opacity-95 transition-opacity"
       >
-        <div className="flex justify-between font-bold">
-          <span className="text-[#111111]">FIFO 點數效期明細</span>
+        <div className="flex justify-between font-bold text-sm">
+          <span className="text-[#111111]">雲集錢包</span>
           <span className="text-[#FF5500] tabular-nums">
             {formatTokens(tokenBalance)} 幣
           </span>
         </div>
         <div className="flex justify-between text-[#6E6E73]">
-          <span>活動贈點（先到期優先扣除）</span>
+          <span>活動贈點（先到期先扣）</span>
           <span className="font-bold tabular-nums">
             {formatTokens(bonusTokensEstimate)} 幣
           </span>
         </div>
         <div className="flex justify-between text-[#6E6E73]">
-          <span>實付購買點數（依實收現金折算課酬）</span>
+          <span>實付點數</span>
           <span className="font-bold tabular-nums">
             {formatTokens(paidTokensEstimate)} 幣
           </span>
         </div>
       </button>
 
-      {/* 4. Ultra-Clean Hairline Action List (Exact Template Divide-Y Rhythm) */}
-      <section className="divide-y divide-border-subtle text-xs font-bold text-[#111111]">
+      {/* 4. Ultra-Clean Hairline Action List */}
+      <section className="divide-y divide-border-subtle text-sm font-bold text-[#111111]">
         {isSuperAdmin && (
           <Link
             href="/admin"
-            className="w-full py-3.5 flex items-center justify-between text-[#FF5500]"
+            className="w-full py-4 flex items-center justify-between text-[#FF5500]"
           >
-            <span>進入營運管理後台（/admin）</span>
+            <span>營運管理後台（/admin）</span>
             <span>→</span>
           </Link>
         )}
 
         <Link
           href="/schedule"
-          className="w-full py-3.5 flex items-center justify-between"
+          className="w-full py-4 flex items-center justify-between"
         >
-          <span>
-            開啟完整日程表（{schedulePlanner.carbCycle}／圍度／經期）
-          </span>
+          <span>日程表（{schedulePlanner.carbCycle}）</span>
           <span className="text-[#6E6E73]">→</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setAppRoleMode("COACH")}
-          className="w-full py-3.5 flex items-center justify-between text-left"
+          className="w-full py-4 flex items-center justify-between text-left"
         >
-          <span>切換為「我是教練」工作台（15%–30% 拆帳）</span>
+          <span>切換為「我是教練」</span>
           <span className="text-[#6E6E73]">→</span>
         </button>
 
@@ -243,36 +240,36 @@ export default function ProfilePage() {
             setProteinInput(String(user.dailyProteinGoalG));
             setShowEditBodyModal(true);
           }}
-          className="w-full py-3.5 flex items-center justify-between text-left"
+          className="w-full py-4 flex items-center justify-between text-left"
         >
-          <span>編輯身體數據與每日目標</span>
+          <span>身體數據與目標</span>
           <span className="text-[#6E6E73]">→</span>
         </button>
 
         <button
           type="button"
           onClick={cycleThemePreference}
-          className="w-full py-3.5 flex items-center justify-between text-left"
+          className="w-full py-4 flex items-center justify-between text-left"
         >
           <span>外觀色調</span>
-          <span className="text-[#6E6E73]">{themeLabel} →</span>
+          <span className="text-xs text-[#6E6E73]">{themeLabel} →</span>
         </button>
 
         <button
           type="button"
           onClick={handleShareApp}
-          className="w-full py-3.5 flex items-center justify-between text-left"
+          className="w-full py-4 flex items-center justify-between text-left"
         >
-          <span>分享雲集 YUNJI App</span>
+          <span>分享 App</span>
           <span className="text-[#6E6E73]">→</span>
         </button>
 
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full py-3.5 flex items-center justify-between text-left text-red-600"
+          className="w-full py-4 flex items-center justify-between text-left text-red-600"
         >
-          <span>登出帳號（{currentAccount?.email || user.email}）</span>
+          <span>登出帳號</span>
           <span>→</span>
         </button>
       </section>

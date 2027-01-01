@@ -112,9 +112,9 @@ export default function HomePage() {
   };
 
   return (
-    <div className="space-y-5 pb-3">
-      {/* 1. Greeting + Prominent Clean 日程表 Pill (Exact Template Layout, Zero Emoji) */}
-      <section className="flex items-end justify-between gap-2">
+    <div className="space-y-7 pb-4">
+      {/* 1. Greeting + Prominent Clean 日程表 Pill (Zero Logo, Generous Whitespace) */}
+      <section className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-[#6E6E73]">
             {timeCtx.greeting}
@@ -124,9 +124,9 @@ export default function HomePage() {
                 • {todayHoliday.name}
               </span>
             ) : null}{" "}
-            • {todayCarbMode} • 體重 {user.bodyMetrics.weightKg}kg
+            • {todayCarbMode}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111] mt-0.5">
+          <h1 className="text-2xl font-bold tracking-tight text-[#111111] mt-1">
             今天吃對、練準
           </h1>
         </div>
@@ -140,7 +140,7 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {/* 2. HERO #1: Borderless Soft-Gray Calorie Ring + AI Photo Food Scanner (Exact Template) */}
+      {/* 2. HERO #1: Ultra-Clean Calorie Ring + AI Photo Food Scanner (Tap card for macros & meals) */}
       <section
         role="button"
         tabIndex={0}
@@ -148,9 +148,9 @@ export default function HomePage() {
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") setShowNutritionSheet(true);
         }}
-        className="rounded-3xl bg-[#F6F6F7] p-5 space-y-4 cursor-pointer transition-transform active:scale-[0.99]"
+        className="rounded-3xl bg-[#F6F6F7] p-6 space-y-5 cursor-pointer transition-transform active:scale-[0.99]"
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-4">
           <div className="relative h-24 w-24 shrink-0 flex items-center justify-center">
             <svg className="h-24 w-24 -rotate-90" viewBox="0 0 88 88">
               <circle
@@ -188,17 +188,13 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex-1 min-w-0 space-y-1.5 text-xs">
+          <div className="flex-1 min-w-0 space-y-1.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#111111]">今日熱量</h2>
-              <span className="font-semibold text-[#6E6E73]">詳情 →</span>
+              <h2 className="text-base font-bold text-[#111111]">今日熱量</h2>
+              <span className="text-xs font-semibold text-[#6E6E73]">詳情 →</span>
             </div>
-            <p className="font-bold text-[#6E6E73] tabular-nums">
+            <p className="text-sm font-bold text-[#6E6E73] tabular-nums">
               {nutrition.totalCalories} / {nutrition.calorieGoal} kcal
-            </p>
-            <p className="text-[#6E6E73] tabular-nums pt-0.5">
-              蛋白 {nutrition.totalProteinG}g • 碳水 {nutrition.totalCarbsG}g •
-              脂 {nutrition.totalFatG}g
             </p>
           </div>
         </div>
@@ -212,18 +208,18 @@ export default function HomePage() {
           className="w-full py-3.5 rounded-full bg-[#111111] text-white text-xs font-bold tracking-wide flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
         >
           <Camera className="h-4 w-4 text-[#FF5500]" />
-          <span>AI 拍照識別食物・1 秒自動入帳</span>
+          <span>AI 拍照識別食物</span>
         </button>
 
         {/* Lightweight Health Strip (Heart Rate / Steps / Water) */}
-        <div className="pt-3 border-t border-border-subtle flex items-center justify-between text-xs">
+        <div className="pt-4 border-t border-border-subtle flex items-center justify-between text-xs">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               handleOpenHealthSheet();
             }}
-            className="inline-flex items-center gap-2 text-[#6E6E73] hover:text-[#111111]"
+            className="inline-flex items-center gap-2.5 text-[#6E6E73] hover:text-[#111111]"
           >
             <span className="inline-flex items-center gap-1">
               <HeartPulse className="h-3.5 w-3.5 text-[#6E6E73]" />
@@ -256,7 +252,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. HERO #2: OMO Booked Session Dark Editorial Card (Exact Template) */}
+      {/* 3. HERO #2: OMO Booked Session Dark Editorial Card (Cleaner, More Airy) */}
       {activeBookedSession && (
         <section
           role="button"
@@ -265,14 +261,14 @@ export default function HomePage() {
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") setShowSessionSheet(true);
           }}
-          className="keep-dark-card rounded-3xl p-5 text-white space-y-4 cursor-pointer transition-transform active:scale-[0.99]"
+          className="keep-dark-card rounded-3xl p-6 text-white space-y-5 cursor-pointer transition-transform active:scale-[0.99]"
           style={{
             background:
               "linear-gradient(145deg, #18181B 0%, #27272A 60%, #FF5500 155%)",
           }}
         >
           <div className="flex items-center justify-between text-xs">
-            <span className="px-2.5 py-0.5 rounded-full bg-white/15 font-bold text-white">
+            <span className="px-3 py-1 rounded-full bg-white/15 font-bold text-white">
               {activeBookedSession.mode === "HYBRID"
                 ? "OMO 混合課"
                 : activeBookedSession.mode === "ONLINE"
@@ -280,15 +276,15 @@ export default function HomePage() {
                 : "實體場館課"}{" "}
               • {activeBookedSession.startTime}
             </span>
-            <span className="text-white/75">查看詳情 →</span>
+            <span className="text-white/75">詳情 →</span>
           </div>
 
-          <div>
+          <div className="space-y-1">
             <h2 className="text-lg font-bold text-white">
               {activeBookedSession.courseTitle}
             </h2>
-            <p className="text-xs text-white/75 mt-0.5">
-              {activeBookedSession.coachName} 專業教練 • 開課前 15 分解鎖
+            <p className="text-xs text-white/75">
+              {activeBookedSession.coachName} 教練
             </p>
           </div>
 
@@ -304,8 +300,8 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 4. Discovery & Activities Horizontal Carousel (Exact Template Borderless Cards) */}
-      <section className="space-y-3">
+      {/* 4. Discovery & Activities Horizontal Carousel (Ultra-Clean, 2 Lines Only) */}
+      <section className="space-y-3.5">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-[#111111]">探索與活動</h2>
           <Link
@@ -316,24 +312,23 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
+        <div className="flex gap-3.5 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
           <Link
             href="/community"
-            className="shrink-0 w-52 rounded-2xl bg-[#F6F6F7] p-4 text-left space-y-1.5"
+            className="shrink-0 w-48 rounded-2xl bg-[#F6F6F7] p-5 text-left space-y-2"
           >
             <span className="inline-flex items-center gap-1 text-xs font-bold text-[#FF5500]">
               <Trophy className="h-3.5 w-3.5" />
-              台灣公開賽事
+              台灣賽事
             </span>
             <p className="text-sm font-bold text-[#111111] leading-snug">
               路跑・馬拉松・HYROX
             </p>
-            <p className="text-xs text-[#6E6E73]">附官方報名連結 →</p>
           </Link>
 
           <Link
             href="/ai-advisor"
-            className="shrink-0 w-52 rounded-2xl bg-[#F6F6F7] p-4 text-left space-y-1.5"
+            className="shrink-0 w-48 rounded-2xl bg-[#F6F6F7] p-5 text-left space-y-2"
           >
             <span className="inline-flex items-center gap-1 text-xs font-bold text-[#FF5500]">
               <Sparkles className="h-3.5 w-3.5" />
@@ -342,21 +337,19 @@ export default function HomePage() {
             <p className="text-sm font-bold text-[#111111] leading-snug">
               專屬菜單與週課表
             </p>
-            <p className="text-xs text-[#6E6E73]">減脂外食超商配餐 →</p>
           </Link>
 
           <Link
             href="/community?apply=1"
-            className="shrink-0 w-52 rounded-2xl bg-[#F6F6F7] p-4 text-left space-y-1.5"
+            className="shrink-0 w-48 rounded-2xl bg-[#F6F6F7] p-5 text-left space-y-2"
           >
             <span className="inline-flex items-center gap-1 text-xs font-bold text-[#FF5500]">
               <Flame className="h-3.5 w-3.5" />
               體態晉升
             </span>
             <p className="text-sm font-bold text-[#111111] leading-snug">
-              挑戰成為達人體格教練
+              挑戰達人體格教練
             </p>
-            <p className="text-xs text-[#6E6E73]">通過審查享 70%–85% 課酬</p>
           </Link>
         </div>
       </section>

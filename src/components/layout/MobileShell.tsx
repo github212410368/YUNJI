@@ -82,14 +82,14 @@ export function MobileShell({ children }: MobileShellProps) {
         >
           {!hideChrome && Boolean(currentAccount) && <TopHeader />}
 
-          {/* Main Scrollable Viewport (Exact Template Spacing: px-5 py-4) */}
+          {/* Main Scrollable Viewport with generous airy spacing */}
           <main
             className={
               isImmersiveSession
                 ? "flex-1 flex flex-col overflow-hidden"
                 : isLoginRoute
                 ? "flex-1 overflow-y-auto overflow-x-hidden no-scrollbar bg-white"
-                : "flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-5 py-4 bg-white"
+                : "flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-5 pt-6 pb-8 bg-white"
             }
           >
             {isRedirecting ? (

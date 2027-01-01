@@ -280,7 +280,7 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-6 pb-6">
       {/* Compact Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <Link
@@ -440,9 +440,9 @@ export default function SchedulePage() {
 
       {/* ==================== TAB 1: 精簡週碳循環 ＋ 兩段式快選訓練 ==================== */}
       {activeTab === "TRAINING" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {/* Compact Weekly Carb Card */}
-          <section className="rounded-3xl bg-[#F6F6F7] p-4 space-y-3">
+          <section className="rounded-3xl bg-[#F6F6F7] p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Flame className="h-4 w-4 text-[#FF5500] shrink-0" />

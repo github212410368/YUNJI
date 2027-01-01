@@ -69,6 +69,15 @@
 
 > 每次版本更新與功能推進皆會同步記錄於此區塊。
 
+### v0.14.3 — 2027-01-01｜移除全站頂部 Logo 欄、全面拉大留白間距與減法排版、VIP 改為 9 折、商城／教練統一顯示代幣餘額
+- **移除每頁頂部品牌 Logo 欄（[`src/components/layout/TopHeader.tsx`](src/components/layout/TopHeader.tsx)、[`src/components/layout/MobileShell.tsx`](src/components/layout/MobileShell.tsx)）**：
+  - 學員模式完全移除頂部「雲集 YUNJI」標題列，改以寬鬆原生 App 上緣留白開場（`pt-6 pb-8`），視覺更純粹沉浸。
+- **全站拉大留白間距與減法精簡（[`src/app/home/page.tsx`](src/app/home/page.tsx)、[`src/app/coaches/page.tsx`](src/app/coaches/page.tsx)、[`src/app/community/page.tsx`](src/app/community/page.tsx)、[`src/app/store/page.tsx`](src/app/store/page.tsx)、[`src/app/profile/page.tsx`](src/app/profile/page.tsx)、[`src/app/schedule/page.tsx`](src/app/schedule/page.tsx)）**：
+  - 全面擴大區塊間距（`space-y-6` / `space-y-7`）與卡片內距（`p-5` / `p-6`），移除多餘副標與重複資訊行，確保每個頁面一屏更寬敞乾淨。
+- **VIP 統一改為 9 折 ＋ 商城與教練一致顯示代幣餘額（[`src/data/mockSeed.ts`](src/data/mockSeed.ts)、[`src/app/store/page.tsx`](src/app/store/page.tsx)、[`src/app/coaches/page.tsx`](src/app/coaches/page.tsx)）**：
+  - 將 VIP 訂閱方案購課折扣全面調整為 **9 折（10% off）**（同步套用於方案資料、教練單堂顯示價與商城課程包結帳邏輯）。
+  - 於「商城」與「教練」頁頂部右側統一放置可點擊檢視流水的「目前代幣餘額」膠囊徽章，首頁與其他頁面持續保持零充值純淨。
+
 ### v0.14.2 — 2027-01-01｜日程表再精簡與兩段式訓練快選 ＋ 教練全幅形象照融合卡片
 - **日程表精簡化與兩段式訓練項目快選（[`src/app/schedule/page.tsx`](src/app/schedule/page.tsx)）**：
   - 精簡標題、節日條與週碳循環摘要列，減少多餘說明文字讓視覺更清爽。

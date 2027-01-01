@@ -1887,7 +1887,7 @@ export const useYunjiStore = create<YunjiStoreState>((set, get) => ({
       return false;
     }
 
-    // Apply monthly subscription 85折 (or plan discount) when ACTIVE
+    // Apply monthly subscription 9折 (or plan discount) when ACTIVE
     const activePlan =
       state.user.subscription.status === "ACTIVE"
         ? state.subscriptionPlans.find(

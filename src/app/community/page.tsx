@@ -241,17 +241,12 @@ function CommunityContent() {
   };
 
   return (
-    <div className="space-y-5 pb-6">
+    <div className="space-y-7 pb-6">
       {/* Header + Xiaohongshu Compose Button */}
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
-            運動筆記與賽事
-          </h1>
-          <p className="text-xs text-text-muted mt-0.5">
-            台灣公開賽事報名 • 分享你的圖文與 #話題筆記
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
+          社群筆記
+        </h1>
         <button
           type="button"
           onClick={() => setIsComposerOpen(true)}
@@ -263,36 +258,33 @@ function CommunityContent() {
       </div>
 
       {/* 1. 台灣公開運動賽事報名資訊（真實外部報名連結） */}
-      <section className="space-y-2.5">
+      <section className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#111111] inline-flex items-center gap-1.5">
+          <h2 className="text-base font-bold text-[#111111] inline-flex items-center gap-1.5">
             <Trophy className="h-4 w-4 text-[#FF5500]" />
-            台灣公開運動賽事報名
+            台灣公開賽事
           </h2>
-          <span className="text-[11px] text-text-muted">左右滑動查看</span>
+          <span className="text-xs text-[#6E6E73]">左右滑動</span>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
+        <div className="flex gap-3.5 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
           {TAIWAN_PUBLIC_SPORT_EVENTS.map((ev) => (
             <a
               key={ev.id}
               href={ev.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 w-64 rounded-2xl bg-[#F5F6F8] border border-border-subtle p-4 flex flex-col justify-between gap-3 hover:border-[#111111]/35 transition-colors"
+              className="shrink-0 w-60 rounded-2xl bg-[#F6F6F7] p-5 flex flex-col justify-between gap-4 hover:opacity-95 transition-opacity"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <span className="text-[11px] font-bold text-[#FF5500]">
                   {ev.type}
                 </span>
                 <p className="text-sm font-bold text-[#111111] leading-snug">
                   {ev.title}
                 </p>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  {ev.dateLocation}
-                </p>
               </div>
-              <span className="self-start inline-flex items-center gap-1 rounded-full bg-[#111111] text-white px-3 py-1.5 text-[11px] font-bold">
+              <span className="self-start inline-flex items-center gap-1 rounded-full bg-[#111111] text-white px-3.5 py-1.5 text-[11px] font-bold">
                 {ev.ctaLabel}
                 <ExternalLink className="h-3 w-3 text-[#FF5500]" />
               </span>
@@ -305,27 +297,27 @@ function CommunityContent() {
       <button
         type="button"
         onClick={() => setIsPromotionModalOpen(true)}
-        className="w-full rounded-2xl bg-[#111111] text-white p-4 flex items-center justify-between gap-3 text-left hover:opacity-95 transition-opacity"
+        className="keep-dark-card w-full rounded-3xl bg-[#111111] text-white p-5 flex items-center justify-between gap-3 text-left hover:opacity-95 transition-opacity"
       >
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-1">
           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF5500]">
             <Flame className="h-3.5 w-3.5" />
-            達人體格教練晉升計畫
+            達人體格教練
           </span>
-          <p className="text-sm font-bold mt-0.5 truncate">
+          <p className="text-sm font-bold truncate text-white">
             {isApplicationReviewing
               ? "體態審查申請已送出・查看進度"
-              : "體態達標即可申請上架，享 70%–85% 課酬"}
+              : "體態達標申請上架，享 70%–85% 課酬"}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-white text-[#111111] px-3 py-1.5 text-xs font-bold">
+        <span className="shrink-0 rounded-full bg-white text-[#111111] px-3.5 py-1.5 text-xs font-bold">
           {isApplicationReviewing ? "查看" : "挑戰"}
         </span>
       </button>
 
       {/* 3. 小紅書風格雙欄圖文筆記瀑布流 */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <section className="space-y-4">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           {allTags.map((tag) => {
             const active = selectedTag === tag;
             return (
@@ -336,7 +328,7 @@ function CommunityContent() {
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                   active
                     ? "bg-[#111111] text-white"
-                    : "bg-[#F5F6F8] text-text-secondary hover:text-[#111111]"
+                    : "bg-[#F6F6F7] text-[#6E6E73] hover:text-[#111111]"
                 }`}
               >
                 {tag}
@@ -345,9 +337,9 @@ function CommunityContent() {
           })}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 items-start">
-          <div className="space-y-3">{leftColNotes.map(renderNoteCard)}</div>
-          <div className="space-y-3">{rightColNotes.map(renderNoteCard)}</div>
+        <div className="grid grid-cols-2 gap-3.5 items-start">
+          <div className="space-y-3.5">{leftColNotes.map(renderNoteCard)}</div>
+          <div className="space-y-3.5">{rightColNotes.map(renderNoteCard)}</div>
         </div>
       </section>
 

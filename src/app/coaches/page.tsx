@@ -2,11 +2,12 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LocateFixed, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { Coins, LocateFixed, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { useYunjiStore } from "@/store/useYunjiStore";
 import { COURSE_CATEGORIES } from "@/data/mockSeed";
 import { evaluateProximityArea } from "@/lib/geo";
 import { getCoachCoverImage } from "@/lib/coachVisuals";
+import { formatTokens } from "@/lib/utils";
 import { TaiwanRegionSelector } from "@/components/ui/TaiwanRegionSelector";
 import { CoachDetailDrawer } from "@/components/coaches/CoachDetailDrawer";
 import type {
@@ -45,9 +46,11 @@ function omoLabel(mode: OmoMode): string {
 function CoachesContent() {
   const searchParams = useSearchParams();
   const user = useYunjiStore((s) => s.user);
+  const tokenBalance = useYunjiStore((s) => s.tokenBalance);
   const coaches = useYunjiStore((s) => s.coaches);
   const isDetectingGps = useYunjiStore((s) => s.isDetectingGps);
   const setUserDistrict = useYunjiStore((s) => s.setUserDistrict);
+  const setWalletModalOpen = useYunjiStore((s) => s.setWalletModalOpen);
   const detectUserDistrictByGps = useYunjiStore(
     (s) => s.detectUserDistrictByGps
   );
@@ -124,30 +127,36 @@ function CoachesContent() {
   }, [coachesWithProximity, tierFilter, omoFilter, categoryFilter, query]);
 
   return (
-    <div className="space-y-4 pb-4">
-      {/* Header + Compact Region/Filter Button (Exact Template Cleanliness) */}
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
-            三層級認證教練
-          </h1>
-          <p className="text-xs text-[#6E6E73] mt-0.5">
-            點卡片查看完整資歷、OMO 規則與預約
-          </p>
-        </div>
+    <div className="space-y-6 pb-4">
+      {/* Header + Token Balance + Filter Button (Clean & Airy) */}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
+          認證教練
+        </h1>
 
-        <button
-          type="button"
-          onClick={() => setShowAreaSheet(true)}
-          className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#F6F6F7] px-3 py-1.5 text-xs font-bold text-[#111111]"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF5500]" />
-          <span>篩選</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setWalletModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F7] px-3 py-1.5 text-xs font-bold text-[#111111] tabular-nums"
+          >
+            <Coins className="h-3.5 w-3.5 text-[#FF5500]" />
+            <span>{formatTokens(tokenBalance)} 幣</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAreaSheet(true)}
+            className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F7] px-3 py-1.5 text-xs font-bold text-[#111111]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF5500]" />
+            <span>篩選</span>
+          </button>
+        </div>
       </div>
 
-      {/* NTC Clean Underlined Tier Tabs (Exact Template) */}
-      <div className="flex gap-4 overflow-x-auto no-scrollbar border-b border-border-subtle">
+      {/* NTC Clean Underlined Tier Tabs */}
+      <div className="flex gap-5 overflow-x-auto no-scrollbar border-b border-border-subtle">
         {TIER_TABS.map((t) => {
           const active = tierFilter === t.id;
           return (
@@ -155,7 +164,7 @@ function CoachesContent() {
               key={t.id}
               type="button"
               onClick={() => setTierFilter(t.id)}
-              className={`shrink-0 pb-2 text-xs font-bold border-b-2 transition-colors ${
+              className={`shrink-0 pb-2.5 text-xs font-bold border-b-2 transition-colors ${
                 active
                   ? "border-[#111111] text-[#111111]"
                   : "border-transparent text-[#6E6E73] hover:text-[#111111]"
@@ -167,8 +176,8 @@ function CoachesContent() {
         })}
       </div>
 
-      {/* Single Clean OMO & Proximity Filter Strip (Exact Template) */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+      {/* Single Clean OMO & Proximity Filter Strip */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar">
         {OMO_PILLS.map((o) => {
           const active = omoFilter === o.id;
           return (
@@ -233,10 +242,10 @@ function CoachesContent() {
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {filteredCoaches.map(({ coach, proximity }) => {
             const displayPrice = isVip
-              ? Math.round(coach.hourlyTokens * 0.85)
+              ? Math.round(coach.hourlyTokens * 0.9)
               : coach.hourlyTokens;
             const cover = getCoachCoverImage(coach);
 
@@ -245,7 +254,7 @@ function CoachesContent() {
                 key={coach.id}
                 type="button"
                 onClick={() => setSelectedCoach(coach)}
-                className="keep-dark-card group relative w-full h-44 rounded-3xl overflow-hidden text-left active:scale-[0.99] transition-transform"
+                className="keep-dark-card group relative w-full h-48 rounded-3xl overflow-hidden text-left active:scale-[0.99] transition-transform"
               >
                 {/* Full-bleed Coach Portrait seamlessly merged into the card */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -261,13 +270,13 @@ function CoachesContent() {
                   className="absolute inset-0"
                   style={{
                     background:
-                      "linear-gradient(180deg, rgba(15,15,18,0.22) 0%, rgba(15,15,18,0.42) 45%, rgba(15,15,18,0.92) 100%)",
+                      "linear-gradient(180deg, rgba(15,15,18,0.2) 0%, rgba(15,15,18,0.42) 45%, rgba(15,15,18,0.92) 100%)",
                   }}
                 />
 
                 {/* Card Content Overlaid Cleanly */}
-                <div className="relative z-10 h-full p-4 flex flex-col justify-between text-white">
-                  {/* Top Row: Tier + Online + OMO */}
+                <div className="relative z-10 h-full p-5 flex flex-col justify-between text-white">
+                  {/* Top Row: Tier + OMO */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FF5500] text-white">
@@ -278,12 +287,6 @@ function CoachesContent() {
                           真人進駐
                         </span>
                       )}
-                      {coach.isOnlineNow && (
-                        <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/45 backdrop-blur-xs text-emerald-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                          在線
-                        </span>
-                      )}
                     </div>
                     <span className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-black/40 backdrop-blur-xs text-white/95">
                       {omoLabel(coach.mode)}
@@ -291,23 +294,18 @@ function CoachesContent() {
                   </div>
 
                   {/* Bottom Info fused cleanly with photo */}
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div>
-                      <div className="flex items-baseline gap-2">
-                        <h2 className="text-lg font-bold text-white tracking-tight">
-                          {coach.name}
-                        </h2>
-                        <span className="text-xs font-semibold text-white/75">
-                          {coach.englishName}
-                        </span>
-                      </div>
+                      <h2 className="text-lg font-bold text-white tracking-tight">
+                        {coach.name}
+                      </h2>
                       <p className="text-xs text-white/80 truncate mt-0.5">
                         {coach.title}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs pt-2 border-t border-white/15">
-                      <span className="text-white/80 truncate">
+                    <div className="flex items-center justify-between text-xs pt-2.5 border-t border-white/15">
+                      <span className="text-white/85 truncate">
                         {proximity.isNearby
                           ? proximity.proximityLabel
                           : coach.districtLabel}{" "}
@@ -317,7 +315,7 @@ function CoachesContent() {
                         </strong>
                         {isVip && (
                           <span className="ml-1 text-[#F5C563] font-bold">
-                            VIP 85折
+                            VIP 9折
                           </span>
                         )}
                       </span>
